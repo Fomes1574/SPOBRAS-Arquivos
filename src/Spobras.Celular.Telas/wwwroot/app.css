@@ -259,8 +259,8 @@ a.atalho, a.obra, a.btn { color: inherit; text-decoration: none; }
 /* ---------- Configuracoes da base ---------- */
 .barra .acao.engrenagem { opacity: .55; }
 .barra .acao.engrenagem svg { width: 18px; height: 18px; }
-.abas { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--branco); border-bottom: 1px solid var(--borda); flex: none; }
-.abas button { background: none; border: 0; border-bottom: 3px solid transparent; min-height: 48px; font-weight: 600; color: var(--sec); cursor: pointer; font-size: 14px; }
+.abas { display: flex; flex-wrap: wrap; background: var(--branco); border-bottom: 1px solid var(--borda); flex: none; }
+.abas button { flex: 1 0 96px; background: none; border: 0; border-bottom: 3px solid transparent; min-height: 48px; font-weight: 600; color: var(--sec); cursor: pointer; font-size: 14px; }
 .abas button.on { color: var(--preto); border-bottom-color: var(--vermelho); }
 .aviso-config { background: #FFF8E1; color: #4A3A00; border: 1px solid #F0DC9A; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; font-size: 14px; line-height: 1.45; }
 .aviso-config b { display: block; margin-bottom: 4px; font-size: 15px; }

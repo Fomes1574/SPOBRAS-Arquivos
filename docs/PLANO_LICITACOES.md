@@ -1,6 +1,6 @@
 # Plano: botão "Adicionar contrato" no cronograma e obras em licitação e a licitar
 
-Implementado em 19/11/2026 (ver `PROGRESSO.md`). Ainda falta: a aba própria das duas bases nas Configurações da base.
+Implementado em 19/11/2026. Em 27/11/2026, as duas bases ganharam abas próprias nas Configurações da base (ver `PROGRESSO.md`).
 
 ## 1. Botão "Adicionar contrato" no Cronograma (PC)
 

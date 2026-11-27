@@ -44,6 +44,7 @@ public sealed partial class PrevistasVm : ObservableObject
 
     public BaseDeObras Qual { get; }
     public string Titulo => BasesDeObras.Nome(Qual);
+    private string AbaDeOrigem => (_apoio?.Preferencias.Atual.Mapeamento ?? MapeamentoMestra.Padrao).Tabela(CamposMestra.AbaDaBase(Qual));
     public bool EhLicitacao => Qual == BaseDeObras.EmLicitacao;
     public string RotuloLote => Qual == BaseDeObras.ALicitar ? "Lote ou agrupamento" : "Lote";
 
@@ -145,7 +146,7 @@ public sealed partial class PrevistasVm : ObservableObject
         string nome = Qual == BaseDeObras.EmLicitacao ? "obra em licitação" : "obra a licitar";
         string plural = Qual == BaseDeObras.EmLicitacao ? "obras em licitação" : "obras a licitar";
         Resumo = _todas.Count == 0
-            ? $"Nenhuma obra {Titulo.ToLowerInvariant()} na base. Ela vem da aba “{(EhLicitacao ? ImportadorLicitacoes.AbaEmLicitacao : ImportadorLicitacoes.AbaALicitar)}” da planilha mestra."
+            ? $"Nenhuma obra {Titulo.ToLowerInvariant()} na base. Ela vem da aba “{AbaDeOrigem}” da planilha mestra."
             : n == 0 ? "Nenhuma obra com esses filtros." : Formato.Plural(n, nome, plural) + (n < _todas.Count ? $" de {_todas.Count}" : "");
         Totais = n == 0 ? "" : $"Valor das obras: {FichaPrevista.Reais(valor)} · com os 10%: {FichaPrevista.Reais(com10)}";
     }

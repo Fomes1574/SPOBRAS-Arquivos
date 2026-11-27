@@ -441,7 +441,7 @@ async function texto(page, seletor, contem) {
     await ir(page, urlPronto, 'config'); await foto(page, '23-config', w, h, salvar);
     await page.context().close();
 
-    // Configuracoes da base: engrenagem discreta, tres abas
+    // Configuracoes da base: engrenagem e mapeamento das abas da planilha
     {
       const p = await abrir(browser, urlPronto, w, h);
       await ir(p, urlPronto, 'base');
@@ -453,6 +453,15 @@ async function texto(page, seletor, contem) {
       await foto(p, '27-config-status', w, h, salvar);
       await p.getByRole('tab', { name: 'Diagnóstico' }).click(); await p.waitForTimeout(300);
       await foto(p, '28-config-diagnostico', w, h, salvar);
+      for (const [aba, fotoAba] of [['Em licitação', '28a-config-em-licitacao'], ['A licitar', '28b-config-a-licitar']]) {
+        await p.getByRole('tab', { name: aba, exact: true }).click();
+        await p.getByText('Cabeçalho na linha 4.', { exact: false }).waitFor();
+        await foto(p, fotoAba, w, h, salvar);
+        await p.getByRole('button', { name: 'Escolher aba na planilha' }).click();
+        const escolha = p.getByRole('dialog', { name: 'Escolher aba na planilha' });
+        await escolha.getByRole('button', { name: aba === 'A licitar' ? 'A Licitar' : aba, exact: true }).click();
+        await escolha.waitFor({ state: 'hidden' });
+      }
       await p.getByRole('tab', { name: 'Planilha' }).click(); await p.waitForTimeout(200);
       await p.locator('.btn.padrao').click(); await p.getByRole('dialog', { name: 'Voltar ao padrão?' }).waitFor();
       await foto(p, '29-config-padrao', w, h, salvar);

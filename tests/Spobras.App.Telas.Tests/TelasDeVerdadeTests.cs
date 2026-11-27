@@ -404,6 +404,12 @@ public class TelasDeVerdadeTests
             Fotografar(janela, saida, "62-config-status");
             config.Aba = 2;
             Fotografar(janela, saida, "63-config-diagnostico");
+            config.Aba = 3;
+            Assert.Contains(config.EmLicitacao!.Campos, c => c.Coluna == "Recursos para 2027");
+            Fotografar(janela, saida, "63a-config-em-licitacao");
+            config.Aba = 4;
+            Assert.Contains(config.ALicitar!.Campos, c => c.Coluna == "Valor do Contrato");
+            Fotografar(janela, saida, "63b-config-a-licitar");
             config.VoltarCommand.Execute(null);
             principal.Navegar(FontesVm.Modulo);
             var telaFontes = (FontesVm)principal.PaginaAtual!;

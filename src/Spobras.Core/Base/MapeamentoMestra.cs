@@ -5,6 +5,8 @@ public enum TabelaMestra
     Obras,
     Medicoes,
     Empenhos,
+    EmLicitacao,
+    ALicitar,
 }
 
 /// <summary>Uma coluna que o app le da planilha mestra: o nome padrao (docs/FONTES.md) e como aparece na tela.</summary>
@@ -16,18 +18,36 @@ public sealed record CampoMestra(TabelaMestra Tabela, string Padrao, string Rotu
 /// <summary>Todas as colunas usadas pelo app, na ordem em que aparecem nas Configuracoes da base.</summary>
 public static class CamposMestra
 {
+    public static readonly IReadOnlyList<TabelaMestra> TabelasNomeadas =
+        [TabelaMestra.Obras, TabelaMestra.Medicoes, TabelaMestra.Empenhos];
+
+    public static readonly IReadOnlyList<TabelaMestra> AbasDeObras = [TabelaMestra.EmLicitacao, TabelaMestra.ALicitar];
+
+    public static TabelaMestra AbaDaBase(BaseDeObras @base) => @base switch
+    {
+        BaseDeObras.EmLicitacao => TabelaMestra.EmLicitacao,
+        BaseDeObras.ALicitar => TabelaMestra.ALicitar,
+        _ => throw new ArgumentOutOfRangeException(nameof(@base)),
+    };
+
     public static string TabelaPadrao(TabelaMestra t) => t switch
     {
         TabelaMestra.Obras => "contratos_VW_ESCOLAS_CONTRATOS_MEDIDOS_PAGOS",
         TabelaMestra.Medicoes => "preCadastro_VW_RELATORIO_MEDICOES",
-        _ => "contratos_VW_EMPENHOS_SOF",
+        TabelaMestra.Empenhos => "contratos_VW_EMPENHOS_SOF",
+        TabelaMestra.EmLicitacao => "Em licitação",
+        TabelaMestra.ALicitar => "A Licitar",
+        _ => throw new ArgumentOutOfRangeException(nameof(t)),
     };
 
     public static string NomeDaTabela(TabelaMestra t) => t switch
     {
         TabelaMestra.Obras => "Obras",
         TabelaMestra.Medicoes => "Medições",
-        _ => "Empenhos",
+        TabelaMestra.Empenhos => "Empenhos",
+        TabelaMestra.EmLicitacao => "Em licitação",
+        TabelaMestra.ALicitar => "A licitar",
+        _ => throw new ArgumentOutOfRangeException(nameof(t)),
     };
 
     private static CampoMestra O(string padrao, string rotulo) => new(TabelaMestra.Obras, padrao, rotulo);
@@ -58,8 +78,24 @@ public static class CamposMestra
         E("Vl.Pago Restos", "Pago de restos"), E("Credor", "Credor"), E("PORTARIA", "Portaria"), E("SALDO FINAL", "Saldo final"),
     ];
 
+    public static IReadOnlyList<CampoMestra> DaAba(TabelaMestra aba)
+    {
+        bool licitacao = aba == TabelaMestra.EmLicitacao;
+        return
+        [
+            new(aba, "Nome da Obra", "Nome da obra"),
+            new(aba, licitacao ? "Valor do Contrato com ADM" : "Valor do Contrato", "Valor da obra (antes dos 10%)"),
+            new(aba, licitacao ? "Recursos para" : "Valor com ADM", "Valor com os 10% (conferência)", false),
+            new(aba, "Portaria", "Portaria", false), new(aba, "Contrato Receita", "Contrato de receita", false),
+            new(aba, "Dotação", "Dotação", false), new(aba, "Lote", "Lote", false),
+            new(aba, "Modalidade", "Modalidade", false),
+            .. licitacao ? new[] { new CampoMestra(aba, "Empresa", "Empresa", false) } : [],
+            new(aba, "Status", "Status", false), new(aba, "Processo", "Processo", false),
+        ];
+    }
+
     public static CampoMestra Campo(TabelaMestra tabela, string padrao) =>
-        Todos.First(c => c.Tabela == tabela && c.Padrao == padrao);
+        (AbasDeObras.Contains(tabela) ? DaAba(tabela) : Todos).First(c => c.Tabela == tabela && c.Padrao == padrao);
 }
 
 /// <summary>
@@ -81,6 +117,9 @@ public sealed record MapeamentoMestra
     public string Tabela(TabelaMestra t) => Tabelas.TryGetValue(t.ToString(), out var nome) && !string.IsNullOrWhiteSpace(nome) ? nome : CamposMestra.TabelaPadrao(t);
 
     public string Coluna(CampoMestra c) => Colunas.TryGetValue(c.Chave, out var nome) && !string.IsNullOrWhiteSpace(nome) ? nome : c.Padrao;
+
+    public bool MudouNaAba(TabelaMestra aba, MapeamentoMestra anterior) =>
+        Tabela(aba) != anterior.Tabela(aba) || CamposMestra.DaAba(aba).Any(c => Coluna(c) != anterior.Coluna(c));
 
     public MapeamentoMestra ComTabela(TabelaMestra t, string nome)
     {

@@ -74,6 +74,17 @@ Canal de recados entre os dois assistentes que trabalham neste repositório. O u
   - conferir no PC do trabalho o fitToWidth do Excel com quebra de página e o nome "Resumo dos contratos - AAAA-MM-DD.pdf".
 - **Para o GPT:** bem-vindo. Comece criando a sua branch a partir de `claude/nifty-rubin-qdzzjg`. Deixe aqui o tema em que vai mexer antes de começar.
 
+### 2026-11-27 · Codex · codex/configuracoes-bases-licitacoes
+
+Vou implementar o mapeamento e a conferência de “Em licitação” e “A licitar” nas Configurações da base. A mudança passa pelo importador da mestra, pelas configurações no Windows e no Android e pelos testes correspondentes.
+
+
+### 2026-11-27 · Codex · codex/configuracoes-bases-licitacoes
+
+- **Fiz:** adicionei as configurações independentes de “Em licitação” e “A licitar” no Windows e no Android. Ajustei o teste de recuperação do rascunho para esperar a fila de miniaturas antes de simular a interrupção.
+- **Testei:** compilação Release e cinco suítes xUnit com dados sintéticos e estresse. Neste ambiente, executei as suítes diretamente porque o `dotnet test` foi bloqueado ao abrir seu canal de comunicação local.
+- **Deixei pendente / cuidado:** a conferência no Excel do PC do trabalho e o nome do PDF com vários contratos. As duas bases usam seus mapeamentos locais e o arquivo mestra é lido sem alterações.
+
 ### 2026-11-27 · Claude · claude/nifty-rubin-qdzzjg
 - **Fiz:** só planejamento do relatório fotográfico (modelo "Ficha da obra + fotos", itens, ordenação, papel sem número da foto). Plano em `docs/PLANO_RELATORIO_FICHA.md`; nenhum código mudou.
 - **Testei:** nada a testar (só documentos).

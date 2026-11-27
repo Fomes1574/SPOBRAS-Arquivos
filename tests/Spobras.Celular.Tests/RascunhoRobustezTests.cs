@@ -199,10 +199,11 @@ public sealed class RascunhoRobustezTests : IDisposable
     }
 
     [Fact]
-    public void Remocao_interrompida_termina_ao_abrir_sem_a_foto_voltar()
+    public async Task Remocao_interrompida_termina_ao_abrir_sem_a_foto_voltar()
     {
         var r = Novo();
         for (int i = 0; i < 3; i++) r.AdicionarFoto(_jpeg);
+        await r.MiniaturasProntasAsync(TimeSpan.FromSeconds(30));
         r.Remover([1]);
         string removida = r.Dados.Removidas[0].Foto.Arquivo;
         File.Delete(Path.Combine(r.PastaDasFotos, removida)); // o app apagou o arquivo e fechou antes de tirar da lista
