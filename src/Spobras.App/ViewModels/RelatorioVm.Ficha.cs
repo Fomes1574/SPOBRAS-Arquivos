@@ -18,8 +18,17 @@ public enum TipoAbertura
 
 public sealed record ItemRascunho(string Id, string Nome, string Local, string Inicio, string Fim, string Descricao);
 
-/// <summary>Opcao da caixa "Item" de cada foto (Id vazio = sem item).</summary>
-public sealed record OpcaoDeItem(string Id, string Nome);
+/// <summary>
+/// Opcao da caixa "Item" de cada foto (Id vazio = sem item). A mesma instancia fica na lista enquanto o item existir
+/// (so o nome muda): trocar a opcao escolhida faria a caixa da tela soltar a escolha.
+/// </summary>
+public sealed partial class OpcaoDeItem(string id, string nome) : ObservableObject
+{
+    public string Id { get; } = id;
+
+    [ObservableProperty]
+    private string _nome = nome;
+}
 
 /// <summary>Botao do filtro: "Todas", cada item com a contagem e "Sem item".</summary>
 public sealed record FiltroDeItem(string Chave, string Texto, int Quantas, bool Marcado)
@@ -467,15 +476,41 @@ public sealed partial class RelatorioVm
             Filtro = ChaveTodas;
         }
 
-        var opcoes = new List<OpcaoDeItem> { new("", "Sem item") };
-        opcoes.AddRange(Itens.Select(i => new OpcaoDeItem(i.Id, i.Nome.Trim().Length > 0 ? i.Nome.Trim() : "(sem nome)")));
-        if (!opcoes.SequenceEqual(OpcoesDeItem))
+        // As opcoes sao atualizadas no lugar: a opcao de um item que continua existindo nunca e trocada.
+        for (int k = OpcoesDeItem.Count - 1; k >= 1; k--)
         {
-            // As caixas de cada foto mantem a escolha: o Id nao muda.
-            OpcoesDeItem.Clear();
-            foreach (var o in opcoes)
+            if (ItemPorId(OpcoesDeItem[k].Id) is null)
             {
-                OpcoesDeItem.Add(o);
+                OpcoesDeItem.RemoveAt(k);
+            }
+        }
+
+        for (int k = 0; k < Itens.Count; k++)
+        {
+            var item = Itens[k];
+            string nome = item.Nome.Trim().Length > 0 ? item.Nome.Trim() : "(sem nome)";
+            int atual = -1;
+            for (int j = 1; j < OpcoesDeItem.Count; j++)
+            {
+                if (OpcoesDeItem[j].Id == item.Id)
+                {
+                    atual = j;
+                    break;
+                }
+            }
+
+            if (atual < 0)
+            {
+                OpcoesDeItem.Insert(k + 1, new OpcaoDeItem(item.Id, nome));
+            }
+            else
+            {
+                if (atual != k + 1)
+                {
+                    OpcoesDeItem.Move(atual, k + 1);
+                }
+
+                OpcoesDeItem[k + 1].Nome = nome;
             }
         }
 

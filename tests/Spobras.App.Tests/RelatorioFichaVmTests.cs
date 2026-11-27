@@ -82,6 +82,26 @@ public class RelatorioFichaVmTests : ComApp
         Assert.Equal([false, true, false, true, false], vm.Fotos.Select(f => f.Visivel)); // filtro do item
         Assert.All(vm.Fotos, f => Assert.False(f.Selecionada));
         Assert.Equal("Instalação de equipamentos", vm.Fotos[1].NomeDoItem);
+
+        // A caixa "Item" da tela manda nulo quando as opcoes mudam: o vinculo nao pode sumir.
+        var opcao = vm.OpcoesDeItem[1];
+        vm.Fotos[1].ItemId = null!;
+        Assert.Equal(item.Id, vm.Fotos[1].ItemId);
+        item.Nome = "Instalação de equipamentos novos";
+        Assert.Same(opcao, vm.OpcoesDeItem[1]); // mesma opcao, so o nome muda
+        Assert.Equal("Instalação de equipamentos novos", opcao.Nome);
+        vm.NomeParaNovoItem = "Pintura";
+        vm.Fotos[0].Selecionada = true;
+        vm.CriarItemComMarcadasCommand.Execute(null);
+        Assert.Same(opcao, vm.OpcoesDeItem[1]);
+        Assert.Equal(3, vm.OpcoesDeItem.Count);
+        Assert.Equal(item.Id, vm.Fotos[1].ItemId);
+        item.Nome = "Instalação de equipamentos";
+        vm.Fotos[0].Selecionada = true;
+        vm.TirarMarcadasDoItemCommand.Execute(null);
+        vm.ApagarItemCommand.Execute(vm.Itens[1]);
+        Assert.Equal(2, vm.OpcoesDeItem.Count);
+        vm.FiltrarCommand.Execute(item.Id);
         vm.FiltrarCommand.Execute(RelatorioVm.ChaveSemItem);
         Assert.Equal([true, false, true, false, true], vm.Fotos.Select(f => f.Visivel));
         Assert.Equal(["Todas (5)", "Instalação de equipamentos (2)", "Sem item (3)"], vm.Filtros.Select(f => f.Rotulo));

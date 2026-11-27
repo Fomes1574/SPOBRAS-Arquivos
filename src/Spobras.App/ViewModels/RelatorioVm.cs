@@ -112,9 +112,23 @@ public sealed partial class FotoVm(string caminho, Action aoMudar) : ObservableO
     [ObservableProperty]
     private bool _selecionada;
 
-    /// <summary>Id do item da vistoria (vazio = sem item).</summary>
-    [ObservableProperty]
     private string _itemId = "";
+
+    /// <summary>
+    /// Id do item da vistoria (vazio = sem item). A caixa da tela manda nulo quando a lista de opcoes muda: isso nao e
+    /// uma escolha do usuario e e ignorado (o vinculo fica).
+    /// </summary>
+    public string ItemId
+    {
+        get => _itemId;
+        set
+        {
+            if (value is not null && SetProperty(ref _itemId, value))
+            {
+                Avisar();
+            }
+        }
+    }
 
     /// <summary>Aparece na lista com o filtro de itens atual.</summary>
     [ObservableProperty]
@@ -151,7 +165,6 @@ public sealed partial class FotoVm(string caminho, Action aoMudar) : ObservableO
 
     partial void OnSelecionadaChanged(bool value) => AoMarcar?.Invoke();
 
-    partial void OnItemIdChanged(string value) => Avisar();
 
     /// <summary>Avisa a tela quando a foto e marcada ou desmarcada (contagem da barra "Mesmo texto").</summary>
     public Action? AoMarcar { get; set; }
