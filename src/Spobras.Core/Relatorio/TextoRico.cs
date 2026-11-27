@@ -310,7 +310,7 @@ public static partial class TextoRico
         var sb = new StringBuilder();
         foreach (var t in trechos)
         {
-            string x = WebUtility.HtmlEncode(t.Texto);
+            string x = t.Texto.Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal);
             if (t.Italico)
             {
                 x = "<i>" + x + "</i>";

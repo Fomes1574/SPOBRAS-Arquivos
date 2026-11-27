@@ -220,6 +220,36 @@ public class TelasDeVerdadeTests
             relatorio.Etapa = 1;
             Fotografar(janela, saida, "28-relatorio-fotos-com-descricao");
 
+            // Modelo com ficha, itens e ordenacao (plano de 27/11/2026)
+            relatorio.EscolherModeloCommand.Execute("ficha");
+            relatorio.Etapa = 0;
+            relatorio.Observacoes = "<p>Vistoria com o <b>encarregado</b> da contratada.</p><ul><li>Cobertura metálica montada.</li><li>Pintura externa <i>iniciada</i>.</li></ul>";
+            relatorio.IncluirTermino = true;
+            relatorio.TerminoPrevisto = "30/01/2027";
+            relatorio.DefinirAbertura(fotos[1]);
+            Esperar(() => relatorio.MiniaturaAbertura is not null);
+            Fotografar(janela, saida, "29-relatorio-ficha-dados");
+            relatorio.Etapa = 1;
+            relatorio.Fotos[0].Selecionada = true;
+            relatorio.Fotos[2].Selecionada = true;
+            relatorio.NomeParaNovoItem = "Instalação de equipamentos";
+            relatorio.CriarItemComMarcadasCommand.Execute(null);
+            relatorio.NovoItemCommand.Execute(null);
+            relatorio.ItemEmEdicao!.Nome = "Cobertura metálica";
+            relatorio.ItemEmEdicao.Local = "Bloco B";
+            Fotografar(janela, saida, "29b-relatorio-itens-novo");
+            relatorio.SalvarItemCommand.Execute(null);
+            relatorio.FiltrarCommand.Execute(RelatorioVm.ChaveTodas);
+            relatorio.AbrirOrdemPorGruposCommand.Execute(null);
+            Fotografar(janela, saida, "29c-relatorio-ordenar-grupos");
+            relatorio.AplicarOrdemPorGruposCommand.Execute(null);
+            relatorio.FaixaDeItem = true;
+            relatorio.Etapa = 2;
+            Fotografar(janela, saida, "29d-relatorio-ficha-conferencia");
+            relatorio.EscolherModeloCommand.Execute("simples");
+            relatorio.Etapa = 0;
+            Fotografar(janela, saida, "29e-relatorio-simples-texto-formatado");
+
             // PDF: as quatro ferramentas
             principal.Navegar(PdfVm.Modulo);
             var pdf = (PdfVm)principal.PaginaAtual!;

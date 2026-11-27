@@ -153,7 +153,7 @@ public class ComposicaoProtótipoTests : IDisposable
     }
 
     [Fact]
-    public async Task Relatorio_atualizar_dados_traz_de_novo_o_que_vem_da_base_e_diz_o_que_mudou()
+    public async Task Relatorio_atualizar_dados_mantem_o_que_foi_apagado_de_proposito_e_diz_o_que_mudou()
     {
         using var app = await AppComBase();
         app.Principal.Navegar(RelatorioVm.Modulo);
@@ -169,11 +169,15 @@ public class ComposicaoProtótipoTests : IDisposable
         relatorio.Descricao = "Minha descrição";
         relatorio.AtualizarDadosCommand.Execute(null);
 
-        Assert.StartsWith("Atualizado pela Base de dados: ", relatorio.Resultado);
-        Assert.Contains("Portaria", relatorio.Resultado);
-        Assert.Contains("Processo SEI", relatorio.Resultado);
-        Assert.Equal(("Fiscal Fulano", "Minha descrição", "7910.2024/0000001-0"),
-            (relatorio.Responsavel, relatorio.Descricao, relatorio.ProcessoSei));
+        Assert.StartsWith("Atualizado pela Base de dados: Portaria.", relatorio.Resultado);
+        Assert.Contains("Continuam apagados por você: Lote, Processo SEI.", relatorio.Resultado);
+        Assert.Equal(("Fiscal Fulano", "Minha descrição", ""), (relatorio.Responsavel, relatorio.Descricao, relatorio.ProcessoSei));
+        Assert.True(relatorio.TemApagadosMantidos);
+
+        // "Trazer de volta" busca na Base o que tinha sido apagado.
+        relatorio.TrazerApagadosCommand.Execute(null);
+        Assert.Equal("7910.2024/0000001-0", relatorio.ProcessoSei);
+        Assert.False(relatorio.TemApagadosMantidos);
         relatorio.AtualizarDadosCommand.Execute(null);
         Assert.Equal("Os dados já estavam iguais aos da Base de dados.", relatorio.Resultado);
 

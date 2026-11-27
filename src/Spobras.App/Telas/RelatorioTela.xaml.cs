@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using Spobras.Dados.Base;
@@ -16,13 +17,108 @@ public partial class RelatorioTela : UserControl
         DataContextChanged += (_, e) =>
         {
             if (e.OldValue is RelatorioVm antigo) antigo.PropertyChanged -= AoMudarVm;
-            if (e.NewValue is RelatorioVm novo) novo.PropertyChanged += AoMudarVm;
+            if (e.NewValue is RelatorioVm novo)
+            {
+                novo.PropertyChanged += AoMudarVm;
+                CarregarTexto(novo.Observacoes);
+            }
         };
+        _gravarTexto.Tick += (_, _) => GravarTexto();
+    }
+
+    // ---- Editor do texto (descricao geral / observacoes) ----
+
+    private bool _carregandoTexto;
+    private readonly System.Windows.Threading.DispatcherTimer _gravarTexto = new() { Interval = TimeSpan.FromMilliseconds(500) };
+
+    /// <summary>Mostra no editor o texto do rascunho (ao abrir, ao comecar um relatorio novo).</summary>
+    private void CarregarTexto(string html)
+    {
+        _carregandoTexto = true;
+        EditorTexto.Document = EditorRico.Documento(html);
+        _carregandoTexto = false;
+    }
+
+    private void TextoMudou(object sender, TextChangedEventArgs e)
+    {
+        if (_carregandoTexto) return;
+        _gravarTexto.Stop();
+        _gravarTexto.Start(); // grava meio segundo depois da ultima tecla (a previa nao refaz a cada letra)
+    }
+
+    private void GravarTexto()
+    {
+        _gravarTexto.Stop();
+        if (DataContext is not RelatorioVm vm) return;
+        string html = EditorRico.Html(EditorTexto.Document);
+        if (html != vm.Observacoes)
+        {
+            _carregandoTexto = true;
+            vm.Observacoes = html;
+            _carregandoTexto = false;
+        }
+    }
+
+    // Ao sair do editor, grava e mostra o texto como ele vai para o papel (cores e fontes coladas saem).
+    private void TextoSaiu(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        GravarTexto();
+        if (DataContext is RelatorioVm vm) CarregarTexto(vm.Observacoes);
+    }
+
+    private void FormatarTexto(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string acao } || DataContext is not RelatorioVm vm) return;
+        var selecao = EditorTexto.Selection;
+        switch (acao)
+        {
+            case "negrito": EditingCommands.ToggleBold.Execute(null, EditorTexto); break;
+            case "italico": EditingCommands.ToggleItalic.Execute(null, EditorTexto); break;
+            case "topicos": EditingCommands.ToggleBullets.Execute(null, EditorTexto); break;
+            case "numerada": EditingCommands.ToggleNumbering.Execute(null, EditorTexto); break;
+            case "maior" or "menor":
+                if (!selecao.IsEmpty)
+                {
+                    object atual = selecao.GetPropertyValue(TextElement.FontSizeProperty);
+                    double tamanho = atual is double d ? d : EditorRico.Normal;
+                    double novo = acao == "maior"
+                        ? (tamanho < 14 ? EditorRico.Normal : EditorRico.Maior)
+                        : (tamanho > 16.25 ? EditorRico.Normal : EditorRico.Menor);
+                    selecao.ApplyPropertyValue(TextElement.FontSizeProperty, novo);
+                }
+
+                break;
+            case "limpar":
+                selecao.ClearAllProperties();
+                break;
+            case "apagar":
+                CarregarTexto("");
+                vm.Observacoes = "";
+                break;
+        }
+
+        EditorTexto.Focus();
+        GravarTexto();
+    }
+
+    private void AbrirOrdenar(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { ContextMenu: { } menu } botao) return;
+        menu.DataContext = DataContext;
+        menu.PlacementTarget = botao;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
     }
 
     /// <summary>A faixa vermelha do Desfazer encolhe no tempo que ele fica na tela (recomeca a cada remocao).</summary>
     private void AoMudarVm(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(RelatorioVm.Observacoes) && !_carregandoTexto && sender is RelatorioVm comTexto)
+        {
+            CarregarTexto(comTexto.Observacoes); // o texto mudou fora do editor (rascunho novo, relatorio novo)
+            return;
+        }
+
         if (e.PropertyName != nameof(RelatorioVm.TextoDesfazer) || sender is not RelatorioVm { TemDesfazer: true } vm) return;
         if (TempoDesfazer.RenderTransform is ScaleTransform escala)
         {

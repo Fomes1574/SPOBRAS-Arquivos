@@ -32,7 +32,11 @@ public enum FormatoRelatorio
     SoExcel,
 }
 
-public sealed record FotoRascunho(string Caminho, string Legenda, string Descricao, int Rotacao);
+public sealed record FotoRascunho(string Caminho, string Legenda, string Descricao, int Rotacao)
+{
+    /// <summary>Id do item da vistoria (vazio = sem item).</summary>
+    public string Item { get; init; } = "";
+}
 
 /// <summary>Uma opcao de "fotos por pagina": com descricao, 6 e 8 ficam apagadas.</summary>
 public sealed record OpcaoCapacidade(int Numero, bool Habilitada, bool Marcada)
@@ -56,6 +60,28 @@ public sealed record RascunhoRelatorio
     /// <summary>Rascunhos antigos (o PDF era feito pelo Excel). Hoje vale o formato das preferencias.</summary>
     public bool GerarPdf { get; init; }
     public List<FotoRascunho> Fotos { get; init; } = [];
+
+    // ---- Modelo com ficha, itens e foto de abertura (rascunhos antigos abrem com os padroes) ----
+    public TipoRelatorio Tipo { get; init; }
+
+    /// <summary>O texto unico (descricao geral e observacoes), em HTML restrito. Vazio em rascunho antigo: vale Dados.Descricao.</summary>
+    public string Observacoes { get; init; } = "";
+    public List<ItemRascunho> Itens { get; init; } = [];
+    public bool ItemNaFoto { get; init; } = true;
+    public bool FaixaDeItem { get; init; }
+    public string Abertura { get; init; } = "";
+    public bool IncluirAbertura { get; init; }
+    public TipoAbertura TipoAbertura { get; init; }
+    public string LegendaAbertura { get; init; } = "";
+    public string Modalidade { get; init; } = "";
+    public string TerminoPrevisto { get; init; } = "";
+    public string Situacao { get; init; } = "";
+    public bool IncluirModalidade { get; init; }
+    public bool IncluirTermino { get; init; }
+    public bool IncluirSituacao { get; init; }
+
+    /// <summary>Campos da Base apagados de proposito: continuam apagados ao reabrir e ao atualizar da Base.</summary>
+    public List<string> CamposApagados { get; init; } = [];
 }
 
 public sealed partial class FotoVm(string caminho, Action aoMudar) : ObservableObject
@@ -86,6 +112,17 @@ public sealed partial class FotoVm(string caminho, Action aoMudar) : ObservableO
     [ObservableProperty]
     private bool _selecionada;
 
+    /// <summary>Id do item da vistoria (vazio = sem item).</summary>
+    [ObservableProperty]
+    private string _itemId = "";
+
+    /// <summary>Aparece na lista com o filtro de itens atual.</summary>
+    [ObservableProperty]
+    private bool _visivel = true;
+
+    [ObservableProperty]
+    private string _nomeDoItem = "";
+
     public int Largura { get; set; }
     public int Altura { get; set; }
     public DateTime? CapturadaEm { get; set; }
@@ -113,6 +150,8 @@ public sealed partial class FotoVm(string caminho, Action aoMudar) : ObservableO
     }
 
     partial void OnSelecionadaChanged(bool value) => AoMarcar?.Invoke();
+
+    partial void OnItemIdChanged(string value) => Avisar();
 
     /// <summary>Avisa a tela quando a foto e marcada ou desmarcada (contagem da barra "Mesmo texto").</summary>
     public Action? AoMarcar { get; set; }
@@ -152,6 +191,7 @@ public sealed record ElementoPrevia(double X, double Y, double Largura, double A
     public string Texto { get; init; } = "";
     public string? Imagem { get; init; }
     public bool Negrito { get; init; }
+    public bool Italico { get; init; }
     public double Fonte { get; init; } = 10;
     public double AlturaDaLinha { get; init; } = 12;
     public string Cor { get; init; } = "#1D1D1F";
@@ -264,6 +304,7 @@ public sealed partial class RelatorioVm : TelaVm
 
     public void ApagarCampo(Action limpar)
     {
+        var antes = FotoDosCampos();
         _restaurando = true;
         try
         {
@@ -273,6 +314,10 @@ public sealed partial class RelatorioVm : TelaVm
         {
             _restaurando = false;
         }
+
+        // Campo da Base apagado pela borracha: continua apagado ao atualizar da Base.
+        LembrarApagados(antes);
+        _camposAntes = FotoDosCampos();
         LimparEscolhas();
         Replanejar();
     }
@@ -426,10 +471,6 @@ public sealed partial class RelatorioVm : TelaVm
     [ObservableProperty]
     private string _responsavel = "";
 
-    /// <summary>Descricao geral, opcional, no fim do cabecalho.</summary>
-    [ObservableProperty]
-    private string _descricao = "";
-
     [ObservableProperty]
     private string _dataTexto = "";
 
@@ -555,6 +596,7 @@ public sealed partial class RelatorioVm : TelaVm
 
     public override void AoEntrar()
     {
+        OnPropertyChanged(nameof(AberturaFaltando));
         OnPropertyChanged(nameof(TemLogo));
         ConferirFotosFaltando();
         Replanejar();
@@ -566,6 +608,13 @@ public sealed partial class RelatorioVm : TelaVm
         if (_restaurando)
         {
             return;
+        }
+
+        if (e.PropertyName is nameof(Unidade) or nameof(Contratada) or nameof(Contrato) or nameof(Lote) or nameof(Portaria) or nameof(DataOsTexto)
+            or nameof(Objeto) or nameof(ProcessoSei) or nameof(Modalidade) or nameof(TerminoPrevisto) or nameof(Situacao))
+        {
+            LembrarApagados(_camposAntes);
+            _camposAntes = FotoDosCampos();
         }
 
         switch (e.PropertyName)
@@ -602,7 +651,10 @@ public sealed partial class RelatorioVm : TelaVm
                 break;
             case nameof(Contratada) or nameof(Lote) or nameof(Portaria) or nameof(ProcessoSei)
                 or nameof(Objeto) or nameof(Responsavel) or nameof(Descricao) or nameof(DataTexto) or nameof(DataOsTexto) or nameof(FotosPorPagina)
-                or nameof(Assinaturas) or nameof(AssinaturaFiscal) or nameof(AssinaturaContratada) or nameof(Qualidade):
+                or nameof(Assinaturas) or nameof(AssinaturaFiscal) or nameof(AssinaturaContratada) or nameof(Qualidade)
+                or nameof(Observacoes) or nameof(Modalidade) or nameof(TerminoPrevisto) or nameof(Situacao) or nameof(IncluirModalidade)
+                or nameof(IncluirTermino) or nameof(IncluirSituacao) or nameof(Abertura) or nameof(IncluirAbertura) or nameof(LegendaAbertura)
+                or nameof(Tipo) or nameof(ItemNaFoto) or nameof(FaixaDeItem):
                 Replanejar();
                 break;
             case nameof(FormatoDeSaida):
@@ -732,6 +784,7 @@ public sealed partial class RelatorioVm : TelaVm
         // Cada remocao nova substitui o Desfazer anterior (o anterior ja nao pode mais voltar).
         _removidas = [.. fotos.Select(f => (f, Fotos.IndexOf(f))).Where(x => x.Item2 >= 0).OrderBy(x => x.Item2)];
         _ordemAnterior = null;
+        _desfazerExtra = null;
         foreach (var (foto, _) in _removidas)
         {
             foto.Selecionada = false;
@@ -752,6 +805,7 @@ public sealed partial class RelatorioVm : TelaVm
         {
             _removidas = [];
             _ordemAnterior = null;
+            _desfazerExtra = null;
             TextoDesfazer = "";
         }
     }
@@ -760,6 +814,7 @@ public sealed partial class RelatorioVm : TelaVm
     {
         _removidas = [];
         _ordemAnterior = null;
+        _desfazerExtra = null;
         _rodadaDoDesfazer++;
         TextoDesfazer = "";
     }
@@ -767,6 +822,13 @@ public sealed partial class RelatorioVm : TelaVm
     [RelayCommand]
     private void Desfazer()
     {
+        if (_desfazerExtra is { } extra)
+        {
+            _desfazerExtra = null;
+            extra();
+            AtualizarItens();
+        }
+
         if (_ordemAnterior is { } ordem)
         {
             // Volta a ordem de antes; foto que entrou depois fica no fim, foto que saiu nao volta por aqui.
@@ -799,12 +861,12 @@ public sealed partial class RelatorioVm : TelaVm
     private void GirarEsquerda(FotoVm foto) => Girar(foto, 270);
 
     [RelayCommand]
-    private void OrdenarPorNome() => Reordenar(Fotos.OrderBy(f => f.Nome, OrdemNatural.Instancia));
+    private void OrdenarPorNome() => Ordenar([.. Fotos.OrderBy(f => f.Nome, OrdemNatural.Instancia)], "por nome do arquivo");
 
     /// <summary>Pela data de captura; as fotos sem essa data vao para o fim, na ordem do nome.</summary>
     [RelayCommand]
     private void OrdenarPorData() =>
-        Reordenar(Fotos.OrderBy(f => f.CapturadaEm is null).ThenBy(f => f.CapturadaEm).ThenBy(f => f.Nome, OrdemNatural.Instancia));
+        Ordenar([.. Fotos.OrderBy(f => f.CapturadaEm is null).ThenBy(f => f.CapturadaEm).ThenBy(f => f.Nome, OrdemNatural.Instancia)], "por data da foto");
 
     /// <summary>As marcadas vao juntas para o fim da lista, na ordem em que estavam (com Desfazer).</summary>
     [RelayCommand]
@@ -850,12 +912,14 @@ public sealed partial class RelatorioVm : TelaVm
         }
 
         int emPe = nova.Count(f => f.Altura > f.Largura);
+        UltimaOrdenacao = "deitadas e quadradas primeiro";
         ReordenarComDesfazer(antes, nova, $"Deitadas primeiro, {Formato.Plural(emPe, "foto em pé", "fotos em pé")} no fim");
     }
 
     private void ReordenarComDesfazer(List<FotoVm> antes, List<FotoVm> nova, string texto)
     {
         _removidas = [];
+        _desfazerExtra = null;
         _ordemAnterior = antes;
         Reordenar(nova);
         TextoDesfazer = texto;
@@ -1097,7 +1161,20 @@ public sealed partial class RelatorioVm : TelaVm
         }
 
         _restaurando = true;
-        Unidade = Contratada = Contrato = Lote = Portaria = ProcessoSei = Objeto = Responsavel = Descricao = DataTexto = DataOsTexto = "";
+        Unidade = Contratada = Contrato = Lote = Portaria = ProcessoSei = Objeto = Responsavel = DataTexto = DataOsTexto = "";
+        Observacoes = Modalidade = TerminoPrevisto = Situacao = Abertura = "";
+        IncluirModalidade = IncluirTermino = IncluirSituacao = IncluirAbertura = false;
+        TipoAbertura = TipoAbertura.Placa;
+        LegendaAbertura = LegendaDoTipo(TipoAbertura.Placa);
+        MiniaturaAbertura = null;
+        Itens.Clear();
+        ItemEmEdicao = null;
+        ItemNovo = false;
+        Filtro = ChaveTodas;
+        _apagados.Clear();
+        _obraDaBase = null;
+        ApagadosMantidos = "";
+        UltimaOrdenacao = "";
         Fotos.Clear();
         EsquecerDesfazer(); // as fotos tiradas do relatorio anterior nao podem voltar para o novo
         LegendaEmLote = DescricaoEmLote = "";
@@ -1111,6 +1188,8 @@ public sealed partial class RelatorioVm : TelaVm
         OnPropertyChanged(nameof(TextoBotaoAvancar));
         Resultado = "";
         _rascunhos.Remover(ChaveRascunho);
+        _camposAntes = FotoDosCampos();
+        AtualizarItens();
         Replanejar();
     }
 
@@ -1120,6 +1199,10 @@ public sealed partial class RelatorioVm : TelaVm
     /// </summary>
     public void PreencherDaObra(Spobras.Core.Base.ObraLida obra)
     {
+        // Obra escolhida agora: tudo vem da Base (o que foi apagado na obra anterior nao vale para esta).
+        _apagados.Clear();
+        _obraDaBase = obra;
+        ApagadosMantidos = "";
         _restaurando = true;
         AplicarDaBase(obra);
         _nomeEditado = false;
@@ -1130,17 +1213,31 @@ public sealed partial class RelatorioVm : TelaVm
         OnPropertyChanged(nameof(EtapaConferencia));
         OnPropertyChanged(nameof(TextoBotaoAvancar));
         Orientar($"Dados de {obra.Empreendimento} (contrato {obra.Contrato}) trazidos da Base de dados. Confira e ajuste o que precisar.");
+        _camposAntes = FotoDosCampos();
         Replanejar();
     }
 
     /// <summary>
     /// Atualiza os campos da obra. Data do relatorio, fiscal, descricao e fotos sao preservados.
     /// </summary>
+    private readonly List<string> _pulados = [];
+
     private List<string> AplicarDaBase(Spobras.Core.Base.ObraLida obra)
     {
+        _pulados.Clear();
         var mudou = new List<string>();
         void Trocar(string rotulo, string atual, string novo, Action<string> definir)
         {
+            if (_apagados.Contains(rotulo) && atual.Trim().Length == 0)
+            {
+                if (novo.Trim().Length > 0)
+                {
+                    _pulados.Add(rotulo); // apagado de proposito: continua apagado
+                }
+
+                return;
+            }
+
             if (!string.Equals(atual.Trim(), novo.Trim(), StringComparison.Ordinal))
             {
                 mudou.Add(rotulo);
@@ -1156,6 +1253,9 @@ public sealed partial class RelatorioVm : TelaVm
         Trocar("Data da OS", DataOsTexto, obra.DataOs?.ToString("dd/MM/yyyy", Formato.PtBr) ?? "", v => DataOsTexto = v);
         Trocar("Objeto", Objeto, obra.Escopo ?? "", v => Objeto = v);
         Trocar("Processo SEI", ProcessoSei, obra.ProcessoSei ?? "", v => ProcessoSei = v);
+        Trocar("Modalidade", Modalidade, obra.Modalidade ?? "", v => Modalidade = v);
+        Trocar("Término previsto", TerminoPrevisto, obra.Termino?.ToString("dd/MM/yyyy", Formato.PtBr) ?? "", v => TerminoPrevisto = v);
+        Trocar("Situação", Situacao, obra.StatusContrato ?? obra.Situacao ?? "", v => Situacao = v);
         return mudou;
     }
 
@@ -1199,13 +1299,17 @@ public sealed partial class RelatorioVm : TelaVm
             return;
         }
 
+        _obraDaBase = obra;
         _restaurando = true;
         var mudou = AplicarDaBase(obra);
         _restaurando = false;
         LimparEscolhas();
-        Orientar(mudou.Count == 0
+        ApagadosMantidos = _pulados.Count == 0 ? "" : string.Join(", ", _pulados);
+        string apagados = _pulados.Count == 0 ? "" : $" Continuam apagados por você: {string.Join(", ", _pulados)}.";
+        Orientar((mudou.Count == 0
             ? "Os dados já estavam iguais aos da Base de dados."
-            : $"Atualizado pela Base de dados: {string.Join(", ", mudou)}.");
+            : $"Atualizado pela Base de dados: {string.Join(", ", mudou)}.") + apagados);
+        _camposAntes = FotoDosCampos();
         Replanejar();
     }
 
@@ -1238,10 +1342,20 @@ public sealed partial class RelatorioVm : TelaVm
         Descricao = Descricao,
         Data = LerData(DataTexto).Data,
         DataOs = LerData(DataOsTexto).Data,
+        Observacoes = Observacoes,
+        Modalidade = IncluirModalidade ? Modalidade : "",
+        TerminoPrevisto = IncluirTermino ? TerminoPrevisto : "",
+        Situacao = IncluirSituacao ? Situacao : "",
+        Abertura = FotoDeAbertura(),
+        LegendaDaAbertura = LegendaAbertura,
+        Itens = ItensDoRelatorio(),
     };
 
     private OpcoesRelatorio Opcoes() => new()
     {
+        Tipo = Tipo,
+        ItemNaFoto = ItemNaFoto,
+        FaixaDeItem = FaixaDeItem,
         FotosPorPagina = FotosPorPagina,
         Modo = Modo,
         Assinaturas = Assinaturas,
@@ -1338,7 +1452,7 @@ public sealed partial class RelatorioVm : TelaVm
 
         if (LerData(DataTexto).Invalida)
         {
-            Avisos.Add(new AvisoVm(Gravidade.ImpedeGerar, "A data do relatório não existe. Use dia/mês/ano, como 10/11/2026."));
+            Avisos.Add(new AvisoVm(Gravidade.ImpedeGerar, "A data não existe. Use dia/mês/ano, como 10/11/2026."));
         }
 
         if (LerData(DataOsTexto).Invalida)
@@ -1353,7 +1467,18 @@ public sealed partial class RelatorioVm : TelaVm
                 $"{Formato.Plural(faltando, "foto não foi encontrada", "fotos não foram encontradas")} no lugar de antes. Na etapa Fotos, use Localizar ou tire da lista."));
         }
 
-        var fotos = Fotos.Select(f => new FotoRelatorio(f.Caminho, f.Largura, f.Altura) { Legenda = f.Legenda, Descricao = f.Descricao, Rotacao = f.Rotacao }).ToList();
+        if (AberturaFaltando && ComFicha)
+        {
+            Avisos.Add(new AvisoVm(Gravidade.ImpedeGerar, "A foto de abertura não foi encontrada no lugar de antes. Escolha de novo ou desligue “Incluir foto de abertura”."));
+            faltando++;
+        }
+
+        AtualizarItens();
+        var itens = ItensPorId();
+        var fotos = Fotos.Select(f => new FotoRelatorio(f.Caminho, f.Largura, f.Altura)
+        {
+            Legenda = f.Legenda, Descricao = f.Descricao, Rotacao = f.Rotacao, Item = itens.GetValueOrDefault(f.ItemId),
+        }).ToList();
         _plano = PaginadorRelatorio.Paginar(fotos, Opcoes(), dados);
         foreach (var aviso in _plano.Avisos.Where(a => total > 0 || a.Gravidade != Gravidade.ImpedeGerar))
         {
@@ -1397,7 +1522,12 @@ public sealed partial class RelatorioVm : TelaVm
                     e.Add(new ElementoPrevia(x - l.Espessura / 2, y - l.Espessura / 2, Math.Abs(l.X2 - l.X1) + l.Espessura, Math.Abs(l.Y2 - l.Y1) + l.Espessura) { Fundo = "#" + l.Cor });
                     break;
                 case ImagemDesenho { Foto: { } foto } im:
-                    fotos.TryGetValue(foto.Caminho, out var vm);
+                    if (!fotos.TryGetValue(foto.Caminho, out var vm) && string.Equals(foto.Caminho, Abertura, StringComparison.OrdinalIgnoreCase))
+                    {
+                        e.Add(new ElementoPrevia(im.Area.X, im.Area.Y, im.Area.Largura, im.Area.Altura) { Imagem = MiniaturaAbertura, TemImagem = true, Faltando = AberturaFaltando });
+                        break;
+                    }
+
                     e.Add(new ElementoPrevia(im.Area.X, im.Area.Y, im.Area.Largura, im.Area.Altura) { Imagem = vm?.Miniatura, TemImagem = true, Faltando = vm?.Faltando == true });
                     break;
                 case ImagemDesenho im:
@@ -1406,7 +1536,7 @@ public sealed partial class RelatorioVm : TelaVm
                 case TextoDesenho t:
                     e.Add(new ElementoPrevia(t.Area.X, t.Area.Y, t.Area.Largura, Math.Max(t.Area.Altura, t.Linhas.Count * t.AlturaDaLinha))
                     {
-                        Texto = string.Join("\n", t.Linhas), Negrito = t.Negrito, Fonte = t.Tamanho, AlturaDaLinha = t.AlturaDaLinha, Cor = "#" + t.Cor,
+                        Texto = string.Join("\n", t.Linhas), Negrito = t.Negrito, Italico = t.Italico, Fonte = t.Tamanho, AlturaDaLinha = t.AlturaDaLinha, Cor = "#" + t.Cor,
                         Centro = t.Alinhamento == Alinhamento.Centro, Meio = t.CentroNaAltura,
                     });
                     break;
@@ -1498,7 +1628,23 @@ public sealed partial class RelatorioVm : TelaVm
         AssinaturaFiscal = AssinaturaFiscal,
         AssinaturaContratada = AssinaturaContratada,
         Qualidade = Qualidade,
-        Fotos = [.. Fotos.Select(f => new FotoRascunho(f.Caminho, f.Legenda, f.Descricao, f.Rotacao))],
+        Fotos = [.. Fotos.Select(f => new FotoRascunho(f.Caminho, f.Legenda, f.Descricao, f.Rotacao) { Item = f.ItemId })],
+        Tipo = Tipo,
+        Observacoes = Observacoes,
+        Itens = [.. Itens.Select(i => i.ParaRascunho())],
+        ItemNaFoto = ItemNaFoto,
+        FaixaDeItem = FaixaDeItem,
+        Abertura = Abertura,
+        IncluirAbertura = IncluirAbertura,
+        TipoAbertura = TipoAbertura,
+        LegendaAbertura = LegendaAbertura,
+        Modalidade = Modalidade,
+        TerminoPrevisto = TerminoPrevisto,
+        Situacao = Situacao,
+        IncluirModalidade = IncluirModalidade,
+        IncluirTermino = IncluirTermino,
+        IncluirSituacao = IncluirSituacao,
+        CamposApagados = [.. _apagados],
     }, _relogio.Agora);
 
     private void Restaurar()
@@ -1517,7 +1663,30 @@ public sealed partial class RelatorioVm : TelaVm
         ProcessoSei = r.Dados.ProcessoSei;
         Objeto = r.Dados.Objeto;
         Responsavel = r.Dados.Responsavel;
-        Descricao = r.Dados.Descricao ?? "";
+        // Rascunho antigo so tinha a descricao geral (texto simples): vira o texto unico.
+        Observacoes = r.Observacoes.Length > 0 ? TextoRico.Normalizar(r.Observacoes) : TextoRico.DeTextoSimples(r.Dados.Descricao ?? "");
+        Tipo = r.Tipo;
+        ItemNaFoto = r.ItemNaFoto;
+        FaixaDeItem = r.FaixaDeItem;
+        Abertura = r.Abertura ?? "";
+        IncluirAbertura = r.IncluirAbertura;
+        TipoAbertura = r.TipoAbertura;
+        LegendaAbertura = r.LegendaAbertura ?? "";
+        Modalidade = r.Modalidade ?? "";
+        TerminoPrevisto = r.TerminoPrevisto ?? "";
+        Situacao = r.Situacao ?? "";
+        IncluirModalidade = r.IncluirModalidade;
+        IncluirTermino = r.IncluirTermino;
+        IncluirSituacao = r.IncluirSituacao;
+        foreach (string campo in r.CamposApagados ?? [])
+        {
+            _apagados.Add(campo);
+        }
+
+        foreach (var i in r.Itens ?? [])
+        {
+            Itens.Add(new ItemVm(i.Id) { Nome = i.Nome ?? "", Local = i.Local ?? "", Inicio = i.Inicio ?? "", Fim = i.Fim ?? "", Descricao = i.Descricao ?? "" });
+        }
         DataTexto = r.DataTexto;
         DataOsTexto = r.DataOsTexto;
         FotosPorPagina = OpcoesRelatorio.Capacidades.Contains(r.FotosPorPagina) ? r.FotosPorPagina : 6;
@@ -1534,6 +1703,7 @@ public sealed partial class RelatorioVm : TelaVm
                 foto.Legenda = f.Legenda;
                 foto.Descricao = f.Descricao;
                 foto.Rotacao = f.Rotacao;
+                foto.ItemId = f.Item ?? "";
                 try
                 {
                     var info = Documentos.Imagens.Fotos.Ler(f.Caminho, f.Rotacao);
@@ -1554,6 +1724,13 @@ public sealed partial class RelatorioVm : TelaVm
 
         _restaurando = false;
         OnPropertyChanged(nameof(ModoDescricao));
+        _camposAntes = FotoDosCampos();
+        if (Abertura.Length > 0)
+        {
+            LerTamanhoDaAbertura();
+            GerarMiniaturaDaAbertura();
+        }
+
         Replanejar();
         GerarMiniaturas();
     }

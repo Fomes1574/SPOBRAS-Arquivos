@@ -69,12 +69,25 @@
                 <TextBlock Text="Relatório fotográfico" Style="{StaticResource TituloPagina}" />
                 <TextBlock Text="Três etapas, na ordem que você quiser. O que você preenche é salvo sozinho e continua aqui quando voltar."
                            Style="{StaticResource Texto2}" Margin="0,4,0,0" />
+                <WrapPanel Margin="0,10,0,0">
+                    <TextBlock Text="Modelo" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <RadioButton x:Name="ModeloSimples" GroupName="ModeloRel" Style="{StaticResource CartaoOpcao}" Padding="14,8" Margin="0,0,8,0" MinWidth="200"
+                                 AutomationProperties.Name="Modelo Relatório fotográfico"
+                                 IsChecked="{Binding Tipo, Converter={StaticResource EnumIgual}, ConverterParameter=Fotografico}">
+                        <TextBlock Text="Relatório fotográfico" FontWeight="Bold" />
+                    </RadioButton>
+                    <RadioButton x:Name="ModeloFicha" GroupName="ModeloRel" Style="{StaticResource CartaoOpcao}" Padding="14,8" MinWidth="200"
+                                 AutomationProperties.Name="Modelo Ficha da obra mais fotos"
+                                 IsChecked="{Binding Tipo, Converter={StaticResource EnumIgual}, ConverterParameter=Ficha}">
+                        <TextBlock Text="Ficha da obra + fotos" FontWeight="Bold" />
+                    </RadioButton>
+                </WrapPanel>
             </StackPanel>
         </DockPanel>
 
         <!-- Etapas -->
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,16,0,0">
-            <Button Content="1  Dados" Command="{Binding IrParaCommand}" CommandParameter="0">
+            <Button Content="{Binding TituloDaEtapaDados}" ContentStringFormat="1  {0}" Command="{Binding IrParaCommand}" CommandParameter="0">
                 <Button.Style>
                     <Style TargetType="Button" BasedOn="{StaticResource Etapa}">
                         <Style.Triggers>
@@ -83,7 +96,7 @@
                     </Style>
                 </Button.Style>
             </Button>
-            <Button Content="2  Fotos e textos" Command="{Binding IrParaCommand}" CommandParameter="1">
+            <Button Content="2  Fotos e legendas" Command="{Binding IrParaCommand}" CommandParameter="1">
                 <Button.Style>
                     <Style TargetType="Button" BasedOn="{StaticResource Etapa}">
                         <Style.Triggers>
@@ -113,6 +126,16 @@
                                 ToolTip="Busca de novo na Base de dados, pelo contrato e pela escola, e traz os dados atualizados. Data, fiscal, descrição e fotos não mudam." />
                         <TextBlock Text="Dados do cabeçalho" Style="{StaticResource TituloPainel}" VerticalAlignment="Center" />
                     </DockPanel>
+                    <Border Background="{StaticResource LaranjaClaro}" CornerRadius="8" Padding="12,8" Margin="0,8,0,0"
+                            Visibility="{Binding TemApagadosMantidos, Converter={StaticResource Visivel}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BotaoLinha}" Content="Trazer de volta" MinHeight="36" Margin="10,0,0,0"
+                                    Command="{Binding TrazerApagadosCommand}" ToolTip="Busca na Base de dados os campos que você tinha apagado" />
+                            <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#5E2E00">
+                                <Run Text="Continuam apagados por você:" /> <Run Text="{Binding ApagadosMantidos, Mode=OneWay}" FontWeight="SemiBold" />
+                            </TextBlock>
+                        </DockPanel>
+                    </Border>
                     <TextBlock Text="Todos os campos são opcionais. Campo em branco não aparece no relatório, nem o nome dele." Style="{StaticResource Texto2}" Margin="0,4,0,12" TextWrapping="Wrap" />
 
                     <TextBlock Text="Unidade educacional" Style="{StaticResource Rotulo}" />
@@ -158,10 +181,10 @@
                             </Grid>
                         </StackPanel>
                         <StackPanel Grid.Column="2">
-                            <TextBlock Text="Data do relatório" Style="{StaticResource Rotulo}" />
+                            <TextBlock Text="Data" Style="{StaticResource Rotulo}" ToolTip="Data da vistoria (na ficha) ou do relatório: é a mesma." />
                             <Grid>
-                                <TextBox Padding="8,6,34,6" x:Name="CampoDataTexto" Text="{Binding DataTexto, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Data do relatório" t:Mascaras.Data="True" />
-                                <Button Style="{StaticResource BorrachaRelatorio}" Tag="{Binding ElementName=CampoDataTexto}" AutomationProperties.Name="Apagar Data do relatório" Click="ApagarCampo" />
+                                <TextBox Padding="8,6,34,6" x:Name="CampoDataTexto" Text="{Binding DataTexto, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Data" t:Mascaras.Data="True" />
+                                <Button Style="{StaticResource BorrachaRelatorio}" Tag="{Binding ElementName=CampoDataTexto}" AutomationProperties.Name="Apagar Data" Click="ApagarCampo" />
                             </Grid>
                         </StackPanel>
                     </Grid>
@@ -257,12 +280,117 @@
                         <Button Style="{StaticResource BorrachaRelatorio}" Tag="{Binding ElementName=CampoObjeto}" AutomationProperties.Name="Apagar Objeto" Click="ApagarCampo" />
                     </Grid>
 
-                    <TextBlock Text="Descrição geral" Style="{StaticResource Rotulo}" Margin="0,12,0,6" />
-                    <Grid>
-                        <TextBox Padding="8,6,34,6" x:Name="CampoDescricao" Text="{Binding Descricao, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" SpellCheck.IsEnabled="True" Language="pt-BR" AutomationProperties.Name="Descrição geral"
-                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" VerticalContentAlignment="Top" />
-                        <Button Style="{StaticResource BorrachaRelatorio}" Tag="{Binding ElementName=CampoDescricao}" AutomationProperties.Name="Apagar Descrição geral" Click="ApagarCampo" />
-                    </Grid>
+                    <!-- So na ficha: campos extras da Base e foto de abertura -->
+                    <StackPanel Visibility="{Binding ComFicha, Converter={StaticResource Visivel}}">
+                        <TextBlock Text="Campos extras da ficha" Style="{StaticResource Rotulo}" Margin="0,16,0,2" />
+                        <TextBlock Text="Vêm da Base de dados e só entram na ficha se marcados." Style="{StaticResource Texto2}" FontSize="13" Margin="0,0,0,6" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <CheckBox x:Name="IncluirModalidade" Content="Modalidade" IsChecked="{Binding IncluirModalidade}" Margin="0,0,0,4" />
+                                <Grid>
+                                    <TextBox Padding="8,6,34,6" x:Name="CampoModalidade" Text="{Binding Modalidade, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Modalidade" />
+                                    <Button Style="{StaticResource BorrachaRelatorio}" Tag="{Binding ElementName=CampoModalidade}" AutomationProperties.Name="Apagar Modalidade" Click="ApagarCampo" />
+                                </Grid>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <CheckBox x:Name="IncluirTermino" Content="Término previsto" IsChecked="{Binding IncluirTermino}" Margin="0,0,0,4" />
+                                <Grid>
+                                    <TextBox Padding="8,6,34,6" x:Name="CampoTermino" Text="{Binding TerminoPrevisto, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Término previsto" />
+                                    <Button Style="{StaticResource BorrachaRelatorio}" Tag="{Binding ElementName=CampoTermino}" AutomationProperties.Name="Apagar Término previsto" Click="ApagarCampo" />
+                                </Grid>
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <CheckBox x:Name="IncluirSituacao" Content="Situação" IsChecked="{Binding IncluirSituacao}" Margin="0,0,0,4" />
+                                <Grid>
+                                    <TextBox Padding="8,6,34,6" x:Name="CampoSituacao" Text="{Binding Situacao, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Situação" />
+                                    <Button Style="{StaticResource BorrachaRelatorio}" Tag="{Binding ElementName=CampoSituacao}" AutomationProperties.Name="Apagar Situação" Click="ApagarCampo" />
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="Foto de abertura" Style="{StaticResource Rotulo}" Margin="0,16,0,6" />
+                        <CheckBox x:Name="IncluirAbertura" Content="Incluir foto de abertura na ficha (placa ou fachada)" IsChecked="{Binding IncluirAbertura}" FontWeight="SemiBold" />
+                        <Grid Margin="0,8,0,0" Visibility="{Binding IncluirAbertura, Converter={StaticResource Visivel}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="180" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid Width="180" Height="135" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                <Border Background="{StaticResource Fundo}" BorderBrush="{StaticResource Borda}" BorderThickness="1">
+                                    <Grid>
+                                        <Image Source="{Binding MiniaturaAbertura, Converter={StaticResource Imagem}, ConverterParameter=360}" Stretch="Uniform" />
+                                        <TextBlock Text="Nenhuma foto escolhida" Style="{StaticResource Texto2}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Visibility="{Binding TemAbertura, Converter={StaticResource VisivelSeNao}}" />
+                                    </Grid>
+                                </Border>
+                                <Button x:Name="BorrachaAbertura" Style="{StaticResource BotaoLinha}" Width="34" Height="34" MinHeight="34" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0"
+                                        Command="{Binding TirarAberturaCommand}" AutomationProperties.Name="Tirar a foto de abertura"
+                                        ToolTip="Tira a foto e a legenda da ficha. O arquivo continua na pasta." Visibility="{Binding TemAbertura, Converter={StaticResource Visivel}}">
+                                    <Path Width="16" Height="16" Stretch="Uniform" Stroke="#444444" StrokeThickness="1.6"
+                                          Data="M3,14 L11,5 Q12,4 14,5 L20,10 Q21,11 20,13 L14,20 H8 L3,16 Q2,15 3,14 M7,10 L16,18 M14,20 H22" />
+                                </Button>
+                            </Grid>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="É uma foto de" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                <WrapPanel>
+                                    <RadioButton GroupName="TipoAbertura" Content="Placa da obra" Margin="0,0,14,4" IsChecked="{Binding TipoAbertura, Converter={StaticResource EnumIgual}, ConverterParameter=Placa}" />
+                                    <RadioButton GroupName="TipoAbertura" Content="Fachada da escola" Margin="0,0,14,4" IsChecked="{Binding TipoAbertura, Converter={StaticResource EnumIgual}, ConverterParameter=Fachada}" />
+                                    <RadioButton GroupName="TipoAbertura" Content="Outra" Margin="0,0,14,4" IsChecked="{Binding TipoAbertura, Converter={StaticResource EnumIgual}, ConverterParameter=Outra}" />
+                                </WrapPanel>
+                                <TextBlock Text="Legenda" Style="{StaticResource Rotulo}" Margin="0,8,0,4" />
+                                <TextBox Text="{Binding LegendaAbertura, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" AutomationProperties.Name="Legenda da foto de abertura" />
+                                <Button Style="{StaticResource BotaoLinha}" Content="Escolher foto…" HorizontalAlignment="Left" MinHeight="40" Margin="0,10,0,0" Command="{Binding EscolherAberturaCommand}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- Texto unico: descricao geral (simples) ou observacoes da vistoria (ficha) -->
+                    <TextBlock Text="{Binding TituloDoTexto}" Style="{StaticResource Rotulo}" Margin="0,16,0,6" />
+                    <Border BorderBrush="{StaticResource Borda}" BorderThickness="1" CornerRadius="6" Background="White">
+                        <DockPanel>
+                            <WrapPanel x:Name="BarraDoTexto" DockPanel.Dock="Top" Background="{StaticResource Fundo}" Margin="0">
+                                <Button x:Name="TextoNegrito" Style="{StaticResource BotaoLinha}" MinWidth="40" MinHeight="36" Margin="4" Padding="8,0" Click="FormatarTexto" Tag="negrito"
+                                        AutomationProperties.Name="Negrito" ToolTip="Negrito (Ctrl+B)"><TextBlock Text="N" FontWeight="Bold" /></Button>
+                                <Button x:Name="TextoItalico" Style="{StaticResource BotaoLinha}" MinWidth="40" MinHeight="36" Margin="0,4,4,4" Padding="8,0" Click="FormatarTexto" Tag="italico"
+                                        AutomationProperties.Name="Itálico" ToolTip="Itálico (Ctrl+I)"><TextBlock Text="I" FontStyle="Italic" FontFamily="Georgia" /></Button>
+                                <Button x:Name="TextoMenor" Style="{StaticResource BotaoLinha}" MinWidth="40" MinHeight="36" Margin="8,4,4,4" Padding="8,0" Click="FormatarTexto" Tag="menor"
+                                        AutomationProperties.Name="Letra um pouco menor" ToolTip="Letra um pouco menor" Content="A−" />
+                                <Button x:Name="TextoMaior" Style="{StaticResource BotaoLinha}" MinWidth="40" MinHeight="36" Margin="0,4,4,4" Padding="8,0" Click="FormatarTexto" Tag="maior"
+                                        AutomationProperties.Name="Letra um pouco maior" ToolTip="Letra um pouco maior" Content="A+" FontSize="17" />
+                                <Button x:Name="TextoTopicos" Style="{StaticResource BotaoLinha}" MinHeight="36" Margin="8,4,4,4" Padding="10,0" Click="FormatarTexto" Tag="topicos"
+                                        AutomationProperties.Name="Tópicos" ToolTip="Tópicos" Content="• Tópicos" />
+                                <Button x:Name="TextoNumerada" Style="{StaticResource BotaoLinha}" MinHeight="36" Margin="0,4,4,4" Padding="10,0" Click="FormatarTexto" Tag="numerada"
+                                        AutomationProperties.Name="Lista numerada" ToolTip="Lista numerada" Content="1. Lista" />
+                                <Button x:Name="TextoLimpar" Style="{StaticResource BotaoLinha}" MinHeight="36" Margin="8,4,4,4" Padding="10,0" Click="FormatarTexto" Tag="limpar"
+                                        AutomationProperties.Name="Limpar formatação" ToolTip="Tira negrito, itálico, tamanho e listas do trecho escolhido" Content="Limpar formatação" />
+                                <Button x:Name="TextoApagar" Style="{StaticResource BotaoLinha}" MinHeight="36" Margin="8,4,4,4" Padding="10,0" Click="FormatarTexto" Tag="apagar"
+                                        AutomationProperties.Name="Apagar o texto" ToolTip="Apaga o texto inteiro (não sai no relatório)" Content="Apagar" />
+                            </WrapPanel>
+                            <RichTextBox x:Name="EditorTexto" MinHeight="120" MaxHeight="360" VerticalScrollBarVisibility="Auto" BorderThickness="0" Padding="6,8"
+                                         SpellCheck.IsEnabled="True" Language="pt-BR" AcceptsTab="False" AutomationProperties.Name="Texto do relatório"
+                                         TextChanged="TextoMudou" LostKeyboardFocus="TextoSaiu" />
+                        </DockPanel>
+                    </Border>
+                    <TextBlock Text="{Binding ContadorDoTexto}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Texto2}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding TextoPassouDoLimite}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource Laranja}" />
+                                        <Setter Property="FontWeight" Value="Bold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
 
                     <ItemsControl ItemsSource="{Binding Avisos}" ItemTemplate="{StaticResource AvisoModelo}" Margin="0,16,0,0" Focusable="False" />
                 </StackPanel>
@@ -345,15 +473,156 @@
                     <WrapPanel Margin="0,0,0,4">
                         <Button Style="{StaticResource BotaoSecundario}" Content="Adicionar fotos" Margin="0,0,8,8" Command="{Binding AdicionarFotosCommand}" />
                         <Button Style="{StaticResource BotaoSecundario}" Content="Adicionar uma pasta" Margin="0,0,24,8" Command="{Binding AdicionarPastaCommand}" />
-                        <Button Style="{StaticResource BotaoLinha}" Content="Ordenar pelo nome" MinHeight="44" Margin="0,0,8,8" Command="{Binding OrdenarPorNomeCommand}"
-                                Visibility="{Binding TemFotos, Converter={StaticResource Visivel}}" />
-                        <Button Style="{StaticResource BotaoLinha}" Content="Ordenar pela data da foto" MinHeight="44" Margin="0,0,8,8" Command="{Binding OrdenarPorDataCommand}"
-                                ToolTip="Usa a data em que a foto foi tirada; fotos sem essa data vão para o fim"
-                                Visibility="{Binding TemFotos, Converter={StaticResource Visivel}}" />
-                        <Button Style="{StaticResource BotaoLinha}" Content="Deitadas primeiro, em pé no fim" MinHeight="44" Margin="0,0,8,8" Command="{Binding OrdenarDeitadasPrimeiroCommand}"
-                                ToolTip="Pelo formato depois do giro; dentro de cada grupo, a ordem de agora continua. Dá para desfazer."
-                                Visibility="{Binding TemFotos, Converter={StaticResource Visivel}}" />
+                        <Button x:Name="BotaoOrdenar" Style="{StaticResource BotaoLinha}" Content="Ordenar ▾" MinHeight="44" Margin="0,0,8,8" Click="AbrirOrdenar"
+                                ToolTip="A última ordenação aplicada é a que vale; fotos que empatam mantêm a ordem anterior. Dá para desfazer."
+                                Visibility="{Binding TemFotos, Converter={StaticResource Visivel}}">
+                            <Button.ContextMenu>
+                                <ContextMenu x:Name="MenuOrdenar">
+                                    <MenuItem Header="Por legenda ou item…" Command="{Binding AbrirOrdemPorGruposCommand}" />
+                                    <MenuItem Header="Deitadas e quadradas primeiro" Command="{Binding OrdenarDeitadasPrimeiroCommand}" />
+                                    <MenuItem Header="Em pé primeiro" Command="{Binding OrdenarEmPePrimeiroCommand}" />
+                                    <Separator />
+                                    <MenuItem Header="Pelo nome do arquivo" Command="{Binding OrdenarPorNomeCommand}" />
+                                    <MenuItem Header="Pela data da foto" Command="{Binding OrdenarPorDataCommand}" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <TextBlock Style="{StaticResource Texto2}" FontSize="13" VerticalAlignment="Center" Margin="0,0,0,8"
+                                   Visibility="{Binding UltimaOrdenacao, Converter={StaticResource VisivelSe}}">
+                            <Run Text="Última ordenação:" /> <Run Text="{Binding UltimaOrdenacao, Mode=OneWay}" FontWeight="SemiBold" />
+                        </TextBlock>
                     </WrapPanel>
+
+                    <!-- Ordem por legenda ou item: o de cima vem primeiro -->
+                    <Border x:Name="PainelGrupos" BorderBrush="{StaticResource Azul}" BorderThickness="2" CornerRadius="10" Padding="14,12" Margin="0,0,0,10"
+                            Visibility="{Binding OrdenandoPorGrupos, Converter={StaticResource Visivel}}">
+                        <StackPanel>
+                            <TextBlock Text="Ordem por legenda ou item" FontWeight="Bold" />
+                            <TextBlock Text="O grupo de cima vem primeiro. Dentro de cada grupo, as fotos ficam na ordem de agora." Style="{StaticResource Texto2}" FontSize="13" Margin="0,2,0,8" />
+                            <ItemsControl ItemsSource="{Binding GruposParaOrdenar}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{StaticResource Borda}" BorderThickness="0,0,0,1" Padding="0,4">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource BotaoLinha}" Content="↓" MinWidth="40" MinHeight="36" Margin="4,0,0,0" AutomationProperties.Name="Descer o grupo"
+                                                        Command="{Binding DataContext.DescerGrupoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource BotaoLinha}" Content="↑" MinWidth="40" MinHeight="36" AutomationProperties.Name="Subir o grupo"
+                                                        Command="{Binding DataContext.SubirGrupoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Quantas, StringFormat={}{0} fotos}" Style="{StaticResource Texto2}" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                                <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                    <Run Text="{Binding Nome, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="{Binding Tipo, Mode=OneWay}" Foreground="{StaticResource Secundario}" FontSize="13" />
+                                                </TextBlock>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <Button Style="{StaticResource BotaoPrimario}" Content="Aplicar" MinHeight="40" Margin="0,0,8,0" Command="{Binding AplicarOrdemPorGruposCommand}" />
+                                <Button Style="{StaticResource BotaoLinha}" Content="Cancelar" MinHeight="40" Command="{Binding CancelarOrdemPorGruposCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Itens da vistoria: filtro, criar, editar, apagar e vincular em lote -->
+                    <Border x:Name="PainelItens" Background="{StaticResource Fundo}" CornerRadius="10" Padding="14,12" Margin="0,0,0,10"
+                            Visibility="{Binding TemFotos, Converter={StaticResource Visivel}}">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource BotaoLinha}" Content="+ Novo item" MinHeight="40" Command="{Binding NovoItemCommand}"
+                                        Visibility="{Binding ItemNovo, Converter={StaticResource VisivelSeNao}}" />
+                                <TextBlock VerticalAlignment="Center"><Run Text="Itens" FontWeight="Bold" /><Run Text="  opcionais: organizam as fotos e saem embaixo da legenda" Foreground="{StaticResource Secundario}" FontSize="13" /></TextBlock>
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding Filtros}" Focusable="False" Margin="0,8,0,0">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button x:Name="Filtro" Content="{Binding Rotulo}" MinHeight="36" Margin="0,0,6,6" Padding="12,0"
+                                                Command="{Binding DataContext.FiltrarCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Chave}">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource BotaoLinha}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Marcado}" Value="True">
+                                                            <Setter Property="Background" Value="{StaticResource AzulClaro}" />
+                                                            <Setter Property="BorderBrush" Value="{StaticResource Azul}" />
+                                                            <Setter Property="Foreground" Value="{StaticResource Azul}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- Editor do item (novo ou existente) -->
+                            <Border BorderBrush="{StaticResource Azul}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,4,0,6" Background="White"
+                                    Visibility="{Binding EditandoItem, Converter={StaticResource Visivel}}">
+                                <StackPanel DataContext="{Binding ItemEmEdicao}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="Nome do item" Style="{StaticResource Rotulo}" />
+                                            <TextBox x:Name="NomeDoItem" Text="{Binding Nome, UpdateSourceTrigger=PropertyChanged}" MaxLength="80" AutomationProperties.Name="Nome do item" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Local (opcional)" Style="{StaticResource Rotulo}" />
+                                            <TextBox Text="{Binding Local, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" AutomationProperties.Name="Local do item" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Text="Início" Style="{StaticResource Rotulo}" />
+                                            <TextBox Text="{Binding Inicio, UpdateSourceTrigger=PropertyChanged}" t:Mascaras.Data="True" AutomationProperties.Name="Início do item" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="6">
+                                            <TextBlock Text="Fim" Style="{StaticResource Rotulo}" />
+                                            <TextBox Text="{Binding Fim, UpdateSourceTrigger=PropertyChanged}" t:Mascaras.Data="True" AutomationProperties.Name="Fim do item" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Text="Descrição do serviço (escrita uma vez para o item; sai na tabela de Itens da ficha)" Style="{StaticResource Rotulo}" Margin="0,8,0,4" />
+                                    <TextBox Text="{Binding Descricao, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" TextWrapping="Wrap" AcceptsReturn="False" AutomationProperties.Name="Descrição do item" />
+                                    <TextBlock Text="Local vazio não aparece na legenda, nem o espaço." Style="{StaticResource Texto2}" FontSize="13" Margin="0,6,0,0" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                        <Button Style="{StaticResource BotaoPrimario}" Content="Salvar" MinHeight="40" Margin="0,0,8,0" Command="{Binding SalvarItemCommand}"
+                                                Visibility="{Binding ItemNovo, Converter={StaticResource Visivel}}" />
+                                        <Button Style="{StaticResource BotaoLinha}" Content="Cancelar" MinHeight="40" Margin="0,0,8,0" Command="{Binding CancelarItemCommand}"
+                                                Visibility="{Binding ItemNovo, Converter={StaticResource Visivel}}" />
+                                        <Button Style="{StaticResource BotaoLinha}" Content="Fechar" MinHeight="40" Margin="0,0,8,0" Command="{Binding CancelarItemCommand}"
+                                                Visibility="{Binding EditandoItemExistente, Converter={StaticResource Visivel}}" />
+                                        <Button Style="{StaticResource BotaoLinha}" Content="Apagar item" MinHeight="40" Command="{Binding ApagarItemCommand}" CommandParameter="{Binding ItemEmEdicao}"
+                                                BorderBrush="{StaticResource VermelhoEscuro}" Foreground="{StaticResource VermelhoEscuro}"
+                                                ToolTip="As fotos dele vão para “Sem item”, com as legendas. Dá para desfazer."
+                                                Visibility="{Binding EditandoItemExistente, Converter={StaticResource Visivel}}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Vincular as marcadas -->
+                            <WrapPanel Visibility="{Binding TemMarcadas, Converter={StaticResource Visivel}}" Margin="0,4,0,0">
+                                <TextBlock Text="Vincular as marcadas a:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,6" />
+                                <ItemsControl ItemsSource="{Binding Itens}" Focusable="False">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource BotaoLinha}" Content="{Binding Nome}" MinHeight="36" Margin="0,0,6,6" Padding="12,0"
+                                                    Command="{Binding DataContext.VincularMarcadasCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Style="{StaticResource BotaoLinha}" Content="Tirar do item" MinHeight="36" Margin="0,0,16,6" Padding="12,0" Command="{Binding TirarMarcadasDoItemCommand}" />
+                                <TextBox Text="{Binding NomeParaNovoItem, UpdateSourceTrigger=PropertyChanged}" Width="220" MaxLength="80" Margin="0,0,6,6" VerticalAlignment="Center"
+                                         AutomationProperties.Name="Nome do item novo para as marcadas" ToolTip="Nome do item novo" />
+                                <Button Style="{StaticResource BotaoLinha}" Content="Criar item com as marcadas" MinHeight="36" Margin="0,0,0,6" Padding="12,0" Command="{Binding CriarItemComMarcadasCommand}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
 
                     <!-- Marcadas e mesmo texto para varias fotos -->
                     <Border Background="{StaticResource Fundo}" CornerRadius="10" Padding="14,12" Margin="0,0,0,10"
@@ -457,6 +726,7 @@
                                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                     <Setter Property="BorderBrush" Value="Transparent" />
                                     <Setter Property="BorderThickness" Value="0,2,0,2" />
+                                    <Setter Property="Visibility" Value="{Binding Visivel, Converter={StaticResource Visivel}}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding Selecionada}" Value="True">
                                             <Setter Property="Background" Value="{StaticResource AzulClaro}" />
@@ -483,6 +753,9 @@
                                             <TextBlock Text="{Binding Rotulo}" FontWeight="Bold" FontSize="15" />
                                             <TextBlock Text="{Binding Nome}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Caminho}" Style="{StaticResource Texto2}" FontSize="13" />
                                             <TextBlock x:Name="Detalhe" Text="{Binding Detalhe}" Style="{StaticResource Texto2}" FontSize="13" TextWrapping="Wrap" />
+                                            <ComboBox Margin="0,6,0,0" MinHeight="34" AutomationProperties.Name="Item da foto" ToolTip="Item da vistoria desta foto"
+                                                      ItemsSource="{Binding DataContext.OpcoesDeItem, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                      DisplayMemberPath="Nome" SelectedValuePath="Id" SelectedValue="{Binding ItemId}" />
                                             <Button Style="{StaticResource BotaoLinha}" Content="Localizar…" HorizontalAlignment="Left" Margin="0,4,0,0"
                                                     Command="{Binding DataContext.LocalizarCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                                     Visibility="{Binding Faltando, Converter={StaticResource Visivel}}" />
@@ -594,6 +867,13 @@
                             </StackPanel>
                         </Border>
 
+                        <TextBlock Text="Itens" Style="{StaticResource Rotulo}" Margin="0,14,0,6" />
+                        <CheckBox Content="Nome do item embaixo da legenda" IsChecked="{Binding ItemNaFoto}" />
+                        <CheckBox Content="Faixa de item na ficha (nome, local e descrição antes das fotos dele)" IsChecked="{Binding FaixaDeItem}" Margin="0,6,0,0"
+                                  Visibility="{Binding ComFicha, Converter={StaticResource Visivel}}" />
+                        <TextBlock Text="Para juntar as fotos de cada item, use Ordenar › Por legenda ou item, no passo 2." Style="{StaticResource Texto2}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Visibility="{Binding FaixaDeItem, Converter={StaticResource Visivel}}" />
+
                         <TextBlock Text="Assinaturas" Style="{StaticResource Rotulo}" Margin="0,14,0,6" />
                         <CheckBox Content="Espaço para assinaturas no fim" IsChecked="{Binding Assinaturas}" />
                         <TextBlock Text="A assinatura fica sempre na mesma página da última foto, nunca sozinha numa página." Style="{StaticResource Texto2}" FontSize="13"
@@ -679,6 +959,9 @@
                                                                 </DataTrigger>
                                                                 <DataTrigger Binding="{Binding Negrito}" Value="True">
                                                                     <Setter TargetName="Txt" Property="FontWeight" Value="Bold" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Italico}" Value="True">
+                                                                    <Setter TargetName="Txt" Property="FontStyle" Value="Italic" />
                                                                 </DataTrigger>
                                                                 <DataTrigger Binding="{Binding Centro}" Value="True">
                                                                     <Setter TargetName="Txt" Property="TextAlignment" Value="Center" />

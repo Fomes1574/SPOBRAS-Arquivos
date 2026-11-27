@@ -165,7 +165,7 @@ public class RelatorioVmTests : ComApp
         vm.DataTexto = "31/02/2026";
 
         Assert.False(vm.GerarCommand.CanExecute(null));
-        Assert.Contains(vm.Avisos, a => a.Impede && a.Texto.Contains("data do relatório não existe"));
+        Assert.Contains(vm.Avisos, a => a.Impede && a.Texto.Contains("A data não existe"));
         vm.DataTexto = "1/3/2026";
         Assert.True(vm.GerarCommand.CanExecute(null));
         Assert.Empty(vm.Paginas); // fora da Conferencia a previa nao e desenhada a cada letra
