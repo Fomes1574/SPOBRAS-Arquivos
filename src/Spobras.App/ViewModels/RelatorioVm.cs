@@ -943,8 +943,10 @@ public sealed partial class RelatorioVm : TelaVm
     [RelayCommand]
     private void SelecionarTodas()
     {
-        bool marcar = Fotos.Any(f => !f.Selecionada);
-        foreach (var foto in Fotos)
+        // Com o filtro de item ligado, so as fotos que aparecem.
+        var visiveis = Fotos.Where(f => f.Visivel).ToList();
+        bool marcar = visiveis.Any(f => !f.Selecionada);
+        foreach (var foto in visiveis)
         {
             foto.Selecionada = marcar;
         }

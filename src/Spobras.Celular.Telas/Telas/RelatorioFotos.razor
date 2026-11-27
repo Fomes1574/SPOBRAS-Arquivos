@@ -68,7 +68,7 @@
                 <button class="btn linha pequeno" @onclick="CancelarSelecao">Cancelar</button>
             </div>
             <div class="linha-btns" style="margin-bottom:10px">
-                <button class="btn linha pequeno" disabled="@(_marcadas.Count == Fotos.Count)" @onclick="MarcarTodas">Marcar todas</button>
+                <button class="btn linha pequeno" disabled="@(Fotos.Where(Visivel).Count() == _marcadas.Count)" @onclick="MarcarTodas">Marcar todas</button>
                 <button class="btn linha pequeno" disabled="@(_marcadas.Count == 0)" @onclick="DesmarcarTodas">Desmarcar todas</button>
             </div>
             <div class="linha-btns" style="margin-bottom:12px">
@@ -90,7 +90,7 @@
             <button class="btn perigo" disabled="@(_marcadas.Count == 0)" @onclick="() => _confirmarVarias = true">@(_marcadas.Count == 1 ? "Tirar a marcada do relatório" : $"Tirar as {_marcadas.Count} do relatório")</button>
         </div>
     }
-    <div class="fotos" @ref="_grade" data-selecao="@(_selecionando ? "true" : "false")">
+    <div class="fotos" @ref="_grade" data-selecao="@(_selecionando ? "true" : "false")" data-filtrado="@(_filtro == "todas" ? "false" : "true")">
         @for (int i = 0; i < Fotos.Count; i++)
         {
             int n = i;
@@ -442,7 +442,8 @@
         else if (!_marcadas.Add(indice)) _marcadas.Remove(indice);
     }
 
-    private void MarcarTodas() => _marcadas.UnionWith(Enumerable.Range(0, Fotos.Count));
+    // Com o filtro de item ligado, so as fotos que aparecem.
+    private void MarcarTodas() => _marcadas.UnionWith(Enumerable.Range(0, Fotos.Count).Where(i => Visivel(Fotos[i])));
 
     private void DesmarcarTodas() => _marcadas.Clear();
 

@@ -104,6 +104,9 @@ public class RelatorioFichaVmTests : ComApp
         vm.FiltrarCommand.Execute(item.Id);
         vm.FiltrarCommand.Execute(RelatorioVm.ChaveSemItem);
         Assert.Equal([true, false, true, false, true], vm.Fotos.Select(f => f.Visivel));
+        vm.SelecionarTodasCommand.Execute(null); // com filtro, so as que aparecem
+        Assert.Equal([true, false, true, false, true], vm.Fotos.Select(f => f.Selecionada));
+        vm.DesmarcarTodasCommand.Execute(null);
         Assert.Equal(["Todas (5)", "Instalação de equipamentos (2)", "Sem item (3)"], vm.Filtros.Select(f => f.Rotulo));
 
         // A linha do item vai para o papel embaixo da legenda; sem local, so o nome.

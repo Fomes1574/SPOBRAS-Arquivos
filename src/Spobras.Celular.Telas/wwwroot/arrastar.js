@@ -84,6 +84,8 @@ export function ligar(grade, dotnet) {
 
     const options = { signal: listeners.signal };
     grade.addEventListener('pointerdown', e => {
+        // Com o filtro de item ligado, a ordem na tela nao e a da lista inteira: nao arrasta.
+        if (grade.dataset.filtrado === 'true') return;
         const foto = e.target.closest('[data-foto]');
         if (!foto || e.button !== 0 || grade.dataset.selecao === "true") return;
         bloquearClique = false;

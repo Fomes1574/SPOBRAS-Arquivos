@@ -473,6 +473,16 @@ async function texto(page, seletor, contem) {
     await foto(page, '18d-rel-ordem-grupos', w, h, salvar);
     await page.getByRole('button', { name: 'Aplicar', exact: true }).click();
     await page.waitForTimeout(300);
+    // camera com o item ativo no topo
+    await ir(page, urlPronto, 'relatorio/camera'); await page.waitForTimeout(1200);
+    await page.locator('.item-camera').click();
+    await page.locator('.folha .opcao', { hasText: `Cobertura metálica ${w}` }).click();
+    await page.waitForTimeout(300);
+    if (!(await page.locator('.item-camera').textContent()).includes(`Cobertura metálica ${w}`)) problemas.push(`${w}x${h} a camera nao mostra o item ativo`);
+    await foto(page, '18f-rel-camera-item', w, h, salvar);
+    await page.locator('.item-camera').click();
+    await page.locator('.folha .opcao', { hasText: 'Sem item' }).click();
+    await page.waitForTimeout(300);
     await ir(page, urlPronto, 'relatorio/conferir'); await page.waitForTimeout(800);
     if (!(await page.locator('.previa-pagina svg').first().textContent()).includes('Relatório de Vistoria')) problemas.push(`${w}x${h} a previa da ficha nao mostra o titulo`);
     await foto(page, '18e-rel-ficha-conferir', w, h, salvar);

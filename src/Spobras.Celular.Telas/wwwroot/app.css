@@ -390,7 +390,7 @@ a.atalho, a.obra, a.btn { color: inherit; text-decoration: none; }
 .grupo-ordem .nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grupo-ordem .nome small { color: var(--sec); margin-left: 6px; }
 .grupo-ordem button { min-width: 44px; min-height: 44px; }
-.item-camera { position: absolute; left: 12px; right: 12px; top: 64px; z-index: 3; display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.95); color: var(--preto); border: 0; border-radius: 12px; padding: 8px 12px; min-height: 44px; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.item-camera { position: relative; z-index: 3; margin: 6px 12px 0; width: calc(100% - 24px); flex: none; display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.95); color: var(--preto); border: 0; border-radius: 12px; padding: 8px 12px; min-height: 44px; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 .item-camera b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item-camera span { color: var(--azul); font-weight: 700; }
 .abertura-ficha { display: grid; grid-template-columns: 120px 1fr; gap: 12px; align-items: start; }
