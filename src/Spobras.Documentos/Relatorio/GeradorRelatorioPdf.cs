@@ -59,12 +59,19 @@ public static class GeradorRelatorioPdf
         using var doc = new PdfDocument();
         doc.Info.Title = CabecalhoRelatorio.NomeSugerido(plano.Dados);
         byte[]? logo = !string.IsNullOrWhiteSpace(caminhoLogo) && File.Exists(caminhoLogo) ? Fotos.Preparar(caminhoLogo, 1200, 92) : null;
-        var fontes = new Dictionary<(double, bool), XFont>();
-        XFont Fonte(double tamanho, bool negrito)
+        var fontes = new Dictionary<(double, bool, bool), XFont>();
+        XFont Fonte(double tamanho, bool negrito, bool italico)
         {
-            if (!fontes.TryGetValue((tamanho, negrito), out var f))
+            if (!fontes.TryGetValue((tamanho, negrito, italico), out var f))
             {
-                fontes[(tamanho, negrito)] = f = new XFont(FontesPdf.FamiliaDoRelatorio, tamanho, negrito ? XFontStyleEx.Bold : XFontStyleEx.Regular);
+                var estilo = (negrito, italico) switch
+                {
+                    (true, true) => XFontStyleEx.BoldItalic,
+                    (true, false) => XFontStyleEx.Bold,
+                    (false, true) => XFontStyleEx.Italic,
+                    _ => XFontStyleEx.Regular,
+                };
+                fontes[(tamanho, negrito, italico)] = f = new XFont(FontesPdf.FamiliaDoRelatorio, tamanho, estilo);
             }
 
             return f;
@@ -114,7 +121,7 @@ public static class GeradorRelatorioPdf
 
                         break;
                     case TextoDesenho t:
-                        Texto(g, t, Fonte(t.Tamanho, t.Negrito));
+                        Texto(g, t, Fonte(t.Tamanho, t.Negrito, t.Italico));
                         break;
                 }
             }

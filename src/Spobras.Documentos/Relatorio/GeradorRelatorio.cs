@@ -24,6 +24,8 @@ public static class GeradorRelatorio
 
     // Indices dos estilos (ver Estilos()).
     private const int ETopo = 1, ERotulo = 2, EValor = 3, ELegenda = 4, EDescricao = 5, ENome = 6, ECargo = 7, ECargoComLinha = 8;
+    private const int EFaixa = 9, ECurto = 10, ECurtoDireita = 11, ETituloFicha = 12, EEscola = 13, EDado = 14, ESecao = 15, ETexto = 16,
+        ECabItens = 17, ECelItem = 18, ECelItemBase = 19, ELegendaAbertura = 20;
 
     private sealed record Celula(int Estilo, string? Xml = null);
 
@@ -170,14 +172,238 @@ public static class GeradorRelatorio
         const int c = PrimeiraColuna, m = UltimaColuna;
         int C(int indice) => c + indice;
 
+        // Linha vazia ate a altura y (pontos na folha) da pagina que comeca em "primeira".
+        void Ate(int primeira, double y)
+        {
+            double falta = y - GradeRelatorio.MargemDeCima - linhas.Skip(primeira - 1).Sum();
+            if (falta > 0.75)
+            {
+                NovaLinha(falta);
+            }
+        }
+
+        // Cabecalho de uma linha (paginas de fotos da ficha e continuacao da ficha).
+        void Curto(int primeira, string titulo, string resto)
+        {
+            int l = NovaLinha(CabecalhoCurto.Altura);
+            int inicio = C(0);
+            if (idLogo is not null)
+            {
+                var area = new Area(GradeRelatorio.MargemLateral, GradeRelatorio.MargemDeCima, CabecalhoCurto.LarguraDoLogo, CabecalhoCurto.Altura - 1.5 * GradeRelatorio.Mm);
+                Figura(primeira, PaginadorRelatorio.Encaixar(tamanhoLogo.Largura, tamanhoLogo.Altura, area), GradeRelatorio.MargemDeCima, idLogo, "Logo");
+                Caixa(l, C(0), l, C(0), ECurto);
+                inicio = C(1);
+            }
+
+            Caixa(l, inicio, l, C(5), ECurto, Rico((titulo, CabecalhoCurto.LetraDoTitulo, true, DesenhoRelatorio.Preto)));
+            Caixa(l, C(6), l, m, ECurtoDireita, Rico((resto, CabecalhoCurto.LetraDoResto, false, DesenhoRelatorio.Cinza)));
+        }
+
+        // Colunas da planilha (indices 0 a 10) de cada coluna dos dados da ficha.
+        static (int, int) ColunasDoDado(CelulaDaFicha c) => c.Colunas > 1 ? (0, 7) : c.Coluna switch { 0 => (0, 3), 1 => (4, 7), _ => (8, 10) };
+
+        void Ficha(int primeira, IReadOnlyList<BlocoDaFicha> blocos)
+        {
+            var linhasDeTexto = new List<LinhaDaFicha>();
+            void EscreverTexto()
+            {
+                if (linhasDeTexto.Count == 0)
+                {
+                    return;
+                }
+
+                Ate(primeira, linhasDeTexto[0].Y);
+                int l = NovaLinha(linhasDeTexto.Sum(x => x.Altura) + 0.5);
+                var trechos = new List<(string, double, bool, bool, string)>();
+                if (linhasDeTexto[0].Marcador.Length > 0)
+                {
+                    trechos.Add((linhasDeTexto[0].Marcador + "  ", TextoRico.LetraNormal, false, false, DesenhoRelatorio.Preto));
+                }
+
+                // O paragrafo numa celula so (as linhas desta pagina): no Excel ele continua editavel.
+                int i = 0;
+                foreach (var pedaco in linhasDeTexto.SelectMany(x => x.Linha.Pedacos))
+                {
+                    trechos.Add(((i++ > 0 ? " " : "") + pedaco.Texto, pedaco.Tamanho, pedaco.Negrito, pedaco.Italico, DesenhoRelatorio.Preto));
+                }
+
+                Caixa(l, C(0), l, m, ETexto, RicoComItalico(trechos));
+                linhasDeTexto.Clear();
+            }
+
+            foreach (var bloco in blocos)
+            {
+                if (bloco is LinhaDaFicha lt)
+                {
+                    if (linhasDeTexto.Count > 0 && linhasDeTexto[^1].Paragrafo != lt.Paragrafo)
+                    {
+                        EscreverTexto();
+                    }
+
+                    linhasDeTexto.Add(lt);
+                    continue;
+                }
+
+                EscreverTexto();
+                Ate(primeira, bloco.Y);
+                switch (bloco)
+                {
+                    case TituloDaFicha t:
+                        {
+                            int l = NovaLinha(t.Altura);
+                            Caixa(l, C(0), l, C(7), ETituloFicha, Rico((t.Titulo, FichaRelatorio.LetraDoTitulo, true, DesenhoRelatorio.Preto)));
+                            if (idLogo is not null)
+                            {
+                                Figura(primeira, PaginadorRelatorio.Encaixar(tamanhoLogo.Largura, tamanhoLogo.Altura, t.Logo), GradeRelatorio.MargemDeCima, idLogo, "Logo");
+                            }
+
+                            break;
+                        }
+
+                    case EscolaDaFicha esc:
+                        {
+                            int l = NovaLinha(esc.Altura);
+                            Caixa(l, C(0), l, m, EEscola, Rico((string.Join(" ", esc.Linhas), FichaRelatorio.LetraDaEscola, true, DesenhoRelatorio.Preto)));
+                            break;
+                        }
+
+                    case DadosDaFicha d:
+                        {
+                            // Cortes das linhas: o fim de cada linha da grade e, com foto, o comeco da legenda.
+                            var cortes = new SortedSet<double> { Math.Round(d.Y, 2), Math.Round(d.Base, 2) };
+                            foreach (var cel in d.Celulas)
+                            {
+                                cortes.Add(Math.Round(cel.Area.Base, 2));
+                            }
+
+                            if (d.Abertura is { LinhasDaLegenda.Count: > 0 } com)
+                            {
+                                cortes.Add(Math.Round(com.AreaDaLegenda.Y, 2));
+                            }
+
+                            var ys = cortes.ToList();
+                            for (int k = ys.Count - 2; k > 0; k--)
+                            {
+                                if (ys[k] - ys[k - 1] < 1 || ys[k + 1] - ys[k] < 1)
+                                {
+                                    ys.RemoveAt(k); // corte que daria uma linha fina demais
+                                }
+                            }
+
+                            var numeroDaLinha = new List<int>();
+                            for (int k = 1; k < ys.Count; k++)
+                            {
+                                numeroDaLinha.Add(NovaLinha(ys[k] - ys[k - 1]));
+                            }
+
+                            int LinhaDe(double y)
+                            {
+                                int k = 0;
+                                while (k + 1 < numeroDaLinha.Count && ys[k + 1] <= y + 0.5)
+                                {
+                                    k++;
+                                }
+
+                                return numeroDaLinha[k];
+                            }
+
+                            foreach (var cel in d.Celulas)
+                            {
+                                var (a, b) = ColunasDoDado(cel);
+                                int l1 = LinhaDe(cel.Area.Y), l2 = Math.Max(l1, LinhaDe(cel.Area.Base - 1));
+                                Caixa(l1, C(a), l2, C(b), EDado, Rico((cel.Rotulo, FichaRelatorio.LetraDoRotulo, true, DesenhoRelatorio.Cinza),
+                                    ("\n" + string.Join(" ", cel.LinhasDoValor), FichaRelatorio.LetraDoValor, true, DesenhoRelatorio.Preto)));
+                            }
+
+                            if (d.Abertura is { } foto)
+                            {
+                                Quadro(primeira, foto.Quadro, GradeRelatorio.MargemDeCima);
+                                var parte = parteDesenhos.AddImagePart(ImagePartType.Jpeg);
+                                using (var jpeg = new MemoryStream(preparo.Obter(foto.Foto, plano.Opcoes.LadoMaximoFoto, plano.Opcoes.QualidadeFoto)))
+                                {
+                                    parte.FeedData(jpeg);
+                                }
+
+                                Figura(primeira, foto.Imagem, GradeRelatorio.MargemDeCima, parteDesenhos.GetIdOfPart(parte), "Foto de abertura");
+                                if (foto.LinhasDaLegenda.Count > 0)
+                                {
+                                    int l1 = LinhaDe(foto.AreaDaLegenda.Y);
+                                    Caixa(l1, C(8), numeroDaLinha[^1], m, ELegendaAbertura, Rico((string.Join(" ", foto.LinhasDaLegenda), GradeRelatorio.LetraDaDescricao, false, DesenhoRelatorio.Cinza)));
+                                }
+                            }
+
+                            break;
+                        }
+
+                    case SecaoDaFicha sec:
+                        {
+                            int l = NovaLinha(sec.Altura - 2 * GradeRelatorio.Mm);
+                            Caixa(l, C(0), l, m, ESecao, Rico((sec.Titulo, FichaRelatorio.LetraDaSecao, true, DesenhoRelatorio.Preto)));
+                            break;
+                        }
+
+                    case CabecalhoDosItens cab:
+                        {
+                            int l = NovaLinha(cab.Altura);
+                            foreach (var (rotulo, a, b) in new[] { ("Nº", 0, 0), ("ITEM", 1, 4), ("LOCAL", 5, 8), ("PERÍODO", 9, 10) })
+                            {
+                                Caixa(l, C(a), l, C(b), ECabItens, Rico((rotulo, FichaRelatorio.LetraDoRotulo, true, DesenhoRelatorio.Cinza)));
+                            }
+
+                            break;
+                        }
+
+                    case ItemDaFicha it:
+                        {
+                            bool comDescricao = it.LinhasDaDescricao.Count > 0;
+                            double cima = 1.2 * GradeRelatorio.Mm + it.AlturaDaLinhaDeCima + (comDescricao ? 0 : 1.4 * GradeRelatorio.Mm);
+                            int l = NovaLinha(cima);
+                            int estilo = comDescricao ? ECelItem : ECelItemBase;
+                            double lt2 = FichaRelatorio.LetraDaTabela;
+                            Caixa(l, C(0), l, C(0), estilo, Rico((it.Numero.ToString(CultureInfo.InvariantCulture), lt2, false, DesenhoRelatorio.Preto)));
+                            Caixa(l, C(1), l, C(4), estilo, Rico((string.Join(" ", it.LinhasDoNome), lt2, true, DesenhoRelatorio.Preto)));
+                            Caixa(l, C(5), l, C(8), estilo, it.LinhasDoLocal.Count > 0 ? Rico((string.Join(" ", it.LinhasDoLocal), lt2, false, DesenhoRelatorio.Preto)) : null);
+                            Caixa(l, C(9), l, m, estilo, it.LinhasDoPeriodo.Count > 0 ? Rico((string.Join(" ", it.LinhasDoPeriodo), lt2, false, DesenhoRelatorio.Preto)) : null);
+                            if (comDescricao)
+                            {
+                                int ld = NovaLinha(it.Altura - cima);
+                                Caixa(ld, C(0), ld, C(0), ECelItemBase);
+                                Caixa(ld, C(1), ld, m, ECelItemBase, Rico((string.Join(" ", it.LinhasDaDescricao), lt2, false, DesenhoRelatorio.Descricao)));
+                            }
+
+                            break;
+                        }
+                }
+            }
+
+            EscreverTexto();
+        }
+
         foreach (var pagina in plano.Paginas)
         {
             cancelamento.ThrowIfCancellationRequested();
             int primeira = linhas.Count + 1;
             double yDaPagina = GradeRelatorio.MargemDeCima; // o topo da pagina na folha
 
-            // ---- Cabecalho (completo em todas as paginas) ----
+            if (pagina.DaFicha)
             {
+                if (pagina.ContinuacaoDaFicha)
+                {
+                    Curto(primeira, FichaRelatorio.Titulo, string.Join(" · ", new[] { TextoMedido.Limpar(plano.Dados.Unidade).Trim(), "continuação" }.Where(t => t.Length > 0)));
+                }
+
+                Ficha(primeira, pagina.Ficha!);
+                quebras.Add(linhas.Count);
+                continue;
+            }
+
+            if (plano.ComFicha)
+            {
+                Curto(primeira, "Relatório fotográfico", CabecalhoCurto.Resto(plano.Dados));
+            }
+            else
+            {
+            // ---- Cabecalho (completo em todas as paginas) ----
                 int l = NovaLinha(GradeRelatorio.AlturaDoTopo);
                 Caixa(l, C(0), l, C(2), ETopo);
                 string titulo = Rico(("RELATÓRIO FOTOGRÁFICO", GradeRelatorio.LetraDoTitulo, true, DesenhoRelatorio.Preto))
@@ -217,6 +443,26 @@ public static class GeradorRelatorio
             for (int k = 0; k < faixas.Count; k++)
             {
                 var faixa = faixas[k].ToList();
+                // Faixa de item que abre este grupo de fotos (so na ficha).
+                var daFaixa = pagina.FaixasOuVazio.Where(x => x.Espaco.Base <= faixa[0].Quadro.Y + 0.01 && x.Espaco.Y >= yDaPagina + linhas.Skip(primeira - 1).Sum() - 1).ToList();
+                foreach (var fx in daFaixa)
+                {
+                    Ate(primeira, fx.Espaco.Y);
+                    int lf = NovaLinha(fx.Espaco.Altura);
+                    var trechos = new List<(string, double, bool, bool, string)> { (fx.Continuacao ? fx.Nome + " (continuação)" : fx.Nome, 10.5, true, false, DesenhoRelatorio.Preto) };
+                    if (fx.Local.Length > 0)
+                    {
+                        trechos.Add(("   " + fx.Local, GradeRelatorio.LetraDaDescricao, false, false, DesenhoRelatorio.Cinza));
+                    }
+
+                    if (fx.LinhasDaDescricao.Count > 0)
+                    {
+                        trechos.Add(("\n" + string.Join(" ", fx.LinhasDaDescricao), GradeRelatorio.LetraDaDescricao, false, false, DesenhoRelatorio.Descricao));
+                    }
+
+                    Caixa(lf, c, lf, m, EFaixa, RicoComItalico(trechos));
+                }
+
                 // A linha do quadro comeca exatamente onde o plano manda (o arredondamento das linhas nao acumula).
                 double topo = faixa[0].Quadro.Y - yDaPagina;
                 usado = linhas.Skip(primeira - 1).Sum();
@@ -225,10 +471,12 @@ public static class GeradorRelatorio
                     NovaLinha(topo - usado);
                 }
 
-                NovaLinha(faixa[0].Quadro.Altura + GradeRelatorio.RespiroDaLegenda);
-                int lLegenda = NovaLinha(faixa.Max(f => f.Legenda.Altura));
-                double descricao = faixa.Max(f => f.LinhasDaDescricao.Count > 0 ? f.Descricao.Base - f.Legenda.Base : 0);
-                int? lDescricao = descricao > 0 ? NovaLinha(descricao) : null;
+                // Legenda e item juntos (so o que estiver preenchido); a descricao numa linha propria.
+                NovaLinha(faixa[0].Legenda.Y - faixa[0].Quadro.Y);
+                double cabeca = faixa.Max(f => f.AreaDoItem.Base - f.Legenda.Y);
+                int? lLegenda = cabeca > 0.5 ? NovaLinha(cabeca) : null;
+                double descricao = faixa.Max(f => f.LinhasDaDescricao.Count > 0 ? f.Descricao.Base - f.Legenda.Y - cabeca : 0);
+                int? lDescricao = descricao > 0.5 ? NovaLinha(descricao) : null;
                 foreach (var f in faixa)
                 {
                     cancelamento.ThrowIfCancellationRequested();
@@ -241,9 +489,20 @@ public static class GeradorRelatorio
                     }
 
                     Figura(primeira, f.Imagem, yDaPagina, parteDesenhos.GetIdOfPart(parte), PaginadorRelatorio.Rotulo(f.Numero, plano.TotalDeFotos));
-                    if (f.Titulo.Length > 0)
+                    if (lLegenda is { } ll && (f.Titulo.Length > 0 || f.TextoDoItem.Length > 0))
                     {
-                        Caixa(lLegenda, C(primeiraCol), lLegenda, C(ultimaCol), ELegenda, Texto(f.Titulo));
+                        var trechos = new List<(string, double, bool, bool, string)>();
+                        if (f.Titulo.Length > 0)
+                        {
+                            trechos.Add((f.Titulo, GradeRelatorio.LetraDaLegenda, true, false, DesenhoRelatorio.Preto));
+                        }
+
+                        if (f.TextoDoItem.Length > 0)
+                        {
+                            trechos.Add(((trechos.Count > 0 ? "\n" : "") + f.TextoDoItem, GradeRelatorio.LetraDaDescricao, false, false, DesenhoRelatorio.Cinza));
+                        }
+
+                        Caixa(ll, C(primeiraCol), ll, C(ultimaCol), ELegenda, RicoComItalico(trechos));
                     }
 
                     if (lDescricao is { } ld && f.LinhasDaDescricao.Count > 0)
@@ -368,6 +627,11 @@ public static class GeradorRelatorio
 
     private static string Texto(string texto) => $"""<t xml:space="preserve">{Xml(texto)}</t>""";
 
+    /// <summary>Trechos com negrito, italico, tamanho e cor (observacoes da ficha, legenda com item, faixas).</summary>
+    private static string RicoComItalico(IEnumerable<(string Texto, double Tamanho, bool Negrito, bool Italico, string Cor)> trechos) =>
+        string.Concat(trechos.Select(t => string.Create(CultureInfo.InvariantCulture,
+            $"""<r><rPr>{(t.Negrito ? "<b/>" : "")}{(t.Italico ? "<i/>" : "")}<sz val="{t.Tamanho:0.#}"/><color rgb="FF{t.Cor}"/><rFont val="Calibri"/><family val="2"/></rPr><t xml:space="preserve">{Xml(t.Texto)}</t></r>""")));
+
     /// <summary>Texto com trechos de tamanhos e pesos diferentes na mesma celula (titulo e data).</summary>
     private static string Rico(params (string Texto, double Tamanho, bool Negrito, string Cor)[] trechos) =>
         string.Concat(trechos.Select(t => string.Create(CultureInfo.InvariantCulture,
@@ -403,12 +667,29 @@ public static class GeradorRelatorio
             Xf(5, 0, 3, """horizontal="center" vertical="top" wrapText="1" """),                 // 6 nome (linha em cima)
             Xf(6, 0, 0, """horizontal="center" vertical="top" """),                              // 7 cargo
             Xf(6, 0, 3, """horizontal="center" vertical="top" """),                              // 8 cargo sem nome (linha em cima)
+            Xf(4, 2, 4, """horizontal="left" vertical="top" wrapText="1" indent="1" """),       // 9 faixa de item
+            Xf(0, 0, 5, """horizontal="left" vertical="center" """),                            // 10 cabecalho curto
+            Xf(0, 0, 5, """horizontal="right" vertical="center" """),                           // 11 cabecalho curto, a direita
+            Xf(0, 0, 0, """horizontal="left" vertical="center" """),                            // 12 titulo da ficha
+            Xf(0, 0, 6, """horizontal="left" vertical="center" wrapText="1" """),               // 13 escola
+            Xf(0, 0, 7, """horizontal="left" vertical="top" wrapText="1" """),                  // 14 dado da obra
+            Xf(0, 0, 8, """horizontal="left" vertical="bottom" """),                            // 15 titulo de secao
+            Xf(0, 0, 0, """horizontal="left" vertical="top" wrapText="1" """),                  // 16 texto
+            Xf(0, 0, 8, """horizontal="left" vertical="center" """),                            // 17 cabecalho dos itens
+            Xf(0, 0, 0, """horizontal="left" vertical="top" wrapText="1" """),                  // 18 celula de item
+            Xf(0, 0, 7, """horizontal="left" vertical="top" wrapText="1" """),                  // 19 celula de item com linha embaixo
+            Xf(0, 0, 0, """horizontal="left" vertical="top" wrapText="1" """),                  // 20 legenda da foto de abertura
         };
 
         return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"""
                + $"""<fonts count="{fontes.Length}">{string.Concat(fontes)}</fonts>"""
-               + """<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>"""
-               + $"""<borders count="4"><border><left/><right/><top/><bottom/><diagonal/></border>{Borda(DesenhoRelatorio.Borda)}{Borda(DesenhoRelatorio.BordaClara)}<border><left/><right/><top style="thin"><color rgb="FF{DesenhoRelatorio.Preto}"/></top><bottom/><diagonal/></border></borders>"""
+               + $"""<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF{DesenhoRelatorio.FundoDoQuadro}"/><bgColor indexed="64"/></patternFill></fill></fills>"""
+               + $"""<borders count="9"><border><left/><right/><top/><bottom/><diagonal/></border>{Borda(DesenhoRelatorio.Borda)}{Borda(DesenhoRelatorio.BordaClara)}<border><left/><right/><top style="thin"><color rgb="FF{DesenhoRelatorio.Preto}"/></top><bottom/><diagonal/></border>"""
+               + $"""<border><left style="thick"><color rgb="FF{DesenhoRelatorio.Preto}"/></left><right/><top/><bottom/><diagonal/></border>"""
+               + $"""<border><left/><right/><top/><bottom style="medium"><color rgb="FF{DesenhoRelatorio.Preto}"/></bottom><diagonal/></border>"""
+               + $"""<border><left/><right/><top style="medium"><color rgb="FF{DesenhoRelatorio.Preto}"/></top><bottom style="thin"><color rgb="FF{DesenhoRelatorio.Preto}"/></bottom><diagonal/></border>"""
+               + $"""<border><left/><right/><top/><bottom style="thin"><color rgb="FF{DesenhoRelatorio.BordaClara}"/></bottom><diagonal/></border>"""
+               + $"""<border><left/><right/><top/><bottom style="thin"><color rgb="FF{DesenhoRelatorio.Preto}"/></bottom><diagonal/></border></borders>"""
                + """<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>"""
                + $"""<cellXfs count="{xfs.Length}">{string.Concat(xfs)}</cellXfs>"""
                + """<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>""";

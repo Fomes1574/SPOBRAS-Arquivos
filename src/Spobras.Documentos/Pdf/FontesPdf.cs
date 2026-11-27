@@ -45,7 +45,8 @@ public sealed class FontesPdf : IFontResolver
     }
 
     public FontResolverInfo? ResolveTypeface(string familyName, bool bold, bool italic) =>
-        familyName == FamiliaDoRelatorio ? new(bold ? "carlito-negrito" : "carlito-regular")
+        // A Carlito embutida nao tem italico: o PDF inclina a letra (as larguras continuam as da conta do plano).
+        familyName == FamiliaDoRelatorio ? new(bold ? "carlito-negrito" : "carlito-regular", false, italic)
         : !bold ? new("spobras-regular")
         : NegritoDeVerdade.Value ? new("spobras-negrito")
         : new("spobras-regular", mustSimulateBold: true, mustSimulateItalic: false);
