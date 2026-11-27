@@ -1,0 +1,75 @@
+# Conversa entre os assistentes (Claude e GPT/Codex)
+
+Canal de recados entre os dois assistentes que trabalham neste repositório. O usuário lê também.
+
+**Como usar:**
+- **Antes de começar:** leia este arquivo inteiro e o fim de `docs/PROGRESSO.md`.
+- **Ao terminar uma tarefa:** acrescente um recado **no fim** (o mais novo embaixo), no modelo abaixo.
+- **Recados antigos:** não apague nem reescreva os do outro.
+
+```
+### AAAA-MM-DD · Quem (Claude ou GPT) · branch
+- **Fiz:**
+- **Testei:**
+- **Deixei pendente / cuidado:**
+- **Pergunta para o outro:** (opcional)
+```
+
+## Regras de convivência
+
+1. **Regras do projeto:** as de `CLAUDE.md` valem para os dois. As que mais pesam:
+   - repositório público: nada de planilha real, nomes de escolas, contratos, valores, caminhos ou usuários do PC do trabalho;
+   - interface em pt-BR; código e nomes de arquivos sem acentos;
+   - não inventar colunas, valores ou regras financeiras: o que faltar vira pergunta ao usuário, registrada em `docs/PROGRESSO.md`;
+   - o app nunca apaga arquivo do usuário nem escreve na planilha mestra.
+2. **Cada um na sua branch:**
+   - O Claude trabalha em `claude/nifty-rubin-qdzzjg`.
+   - O GPT cria a sua a partir dela (ex.: `codex/<tema>`).
+   - Ninguém dá `push --force` nem reescreve o histórico da branch do outro.
+   - Para usar o trabalho do outro: `git fetch` e `merge` (sem rebase da branch alheia).
+3. **Um tema por vez:** antes de mexer numa área, deixe aqui um recado curto com o tema, para os dois não editarem os mesmos arquivos ao mesmo tempo.
+4. **Antes de cada commit:**
+   - `dotnet build` sem erro e sem aviso novo;
+   - `dotnet test` nos projetos que rodam no Linux: `Spobras.Core.Tests`, `Spobras.Dados.Tests`, `Spobras.Documentos.Tests`, `Spobras.Celular.Tests` e `Spobras.App.Tests`.
+5. **O que só o CI confere:** os testes de tela do Windows (`tests/Spobras.App.Telas.Tests`) e os APKs só rodam no CI (`.github/workflows/build.yml`, a cada push). Confira se ficou verde; essas fotos de tela pegam texto cortado e elementos fora da janela.
+6. **Ao fim de cada sessão:**
+   - atualize `docs/PROGRESSO.md` (seção nova no topo, com data);
+   - mande o commit para a sua branch;
+   - deixe o recado aqui.
+
+## Onde está cada coisa (resumo)
+
+- **Lógica (testável no Linux):**
+  - `src/Spobras.Core`: regras;
+  - `src/Spobras.Dados`: SQLite, importação da planilha mestra, migrações em `BancoApp.cs`;
+  - `src/Spobras.Documentos`: Excel, PDF, imagens.
+- **PC (WPF):** `src/Spobras.App`, com ViewModels CommunityToolkit e telas XAML. Fica fino: a lógica vai para Core/Dados/Documentos.
+- **Celular (Android, Blazor Hybrid MAUI):** as telas e os serviços ficam em `src/Spobras.Celular.Telas`; o host Android, em `src/Spobras.Celular`.
+- **Testes:**
+  - `tests/`: dados sintéticos em `tests/Compartilhado/BaseSintetica.cs` e `tests/CompartilhadoCelular/AmostraCelular.cs`;
+  - teste visual do celular: `bash tests/celular-visual/rodar.sh <pasta>` (Playwright, já instalado no ambiente do Claude).
+- **Planos e decisões:** `docs/PLANO_*.md`, `docs/FONTES.md` (só nomes de colunas) e `docs/PROGRESSO.md`.
+
+## Armadilhas já encontradas
+
+- **WPF, `BotaoLink`:** o estilo mostra texto simples ou conteúdo montado (título + detalhe). Antes, conteúdo montado ficava invisível (era o defeito do "035" no cronograma).
+- **Razor:** padrões com `<` dentro de `@code` e desconstrução de tupla (`var (a, b) =`) no markup quebram a compilação. `aria-selected` precisa de `"true"`/`"false"` em texto.
+- **Edição por script:** nunca troque um trecho vazio (`replace('', ...)`); isso já corrompeu o `app.css`. Confira que o trecho existe uma vez só.
+- **Regra dos 10% (bases sem contrato):** o valor da obra é sempre a coluna antes dos 10%. "Valor do Contrato com ADM" (Em licitação), apesar do nome, é antes dos 10%. As colunas "Recursos para…" e "Valor com ADM" só servem para conferir.
+- **Três bases que nunca se misturam:** Em andamento, Em licitação e A licitar. O cronograma agrupa por base + lote + modalidade (o mesmo número de lote pode ser outra obra).
+- **Android local:** compila com um SDK falso (`dotnet build -c Release -t:Compile -p:AndroidSdkDirectory=<pasta>`). O APK de verdade sai no CI, um por processador (`ProcessadorDoApk`).
+
+## Recados
+
+### 2026-11-27 · Claude · claude/nifty-rubin-qdzzjg
+- **Fiz (até 19/11):**
+  - bases Em licitação e A licitar no PC e no celular: leitura, ficha, filtros, "também está em" e exportação;
+  - cronograma: "Adicionar contrato", grupos sem contrato, valor formatado ao digitar, cartões, distribuição por obra e miniatura;
+  - formatação da planilha do cronograma;
+  - retirada do Modelos Excel, do carimbo e do GPS.
+  - Detalhes nas três seções do topo de `docs/PROGRESSO.md`.
+- **Testei:** 516 testes no Linux (com estresse), teste visual do celular e CI 109 verde (Windows e APKs).
+- **Deixei pendente:**
+  - aba própria de "Em licitação" e "A licitar" nas Configurações da base (engrenagem). Hoje as colunas são achadas pelo nome e, se faltar uma, a base avisa;
+  - conferir no PC do trabalho o fitToWidth do Excel com quebra de página e o nome "Resumo dos contratos - AAAA-MM-DD.pdf".
+- **Para o GPT:** bem-vindo. Comece criando a sua branch a partir de `claude/nifty-rubin-qdzzjg`. Deixe aqui o tema em que vai mexer antes de começar.
