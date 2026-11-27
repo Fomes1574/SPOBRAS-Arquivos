@@ -22,7 +22,7 @@
 @if (Erro is not null) { <Aviso Tipo="erro">@Erro</Aviso> }
 @if (_todas.Count == 0)
 {
-    <div class="vazio-lista">Nenhuma obra @(Qual == BaseDeObras.EmLicitacao ? "em licitação" : "a licitar") na base. Ela vem da aba “@(Qual == BaseDeObras.EmLicitacao ? "Em licitação" : "A Licitar")” da planilha mestra.</div>
+    <div class="vazio-lista">Nenhuma obra @(Qual == BaseDeObras.EmLicitacao ? "em licitação" : "a licitar") na base. Ela vem da aba “@(App.Base.Mapeamento.Tabela(CamposMestra.AbaDaBase(Qual)))” da planilha mestra.</div>
 }
 else
 {

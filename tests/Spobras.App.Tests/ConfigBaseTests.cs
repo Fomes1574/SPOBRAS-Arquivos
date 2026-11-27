@@ -50,6 +50,29 @@ public class ConfigBaseTests : ComApp
     }
 
     [Fact]
+    public async Task Testa_e_salva_a_aba_a_licitar_com_coluna_renomeada()
+    {
+        var p = Spobras.Testes.BaseSintetica.Mestra();
+        p.AbasPorNome["A Licitar"][3][8] = "Valor estimado";
+        await Fontes.DefinirAsync(Spobras.Core.Base.Fontes.Mestra, GravarMestra(p));
+        var vm = Nova();
+        vm.AoEntrar();
+        Assert.False(vm.FaltaAlgo);
+        Assert.NotEmpty(Base.Previstas(BaseDeObras.EmLicitacao));
+        Assert.Empty(Base.Previstas(BaseDeObras.ALicitar));
+        var valor = vm.ALicitar!.Campos.Single(c => c.Campo.Padrao == "Valor do Contrato");
+        Assert.True(valor.Falta);
+        valor.Coluna = "Valor estimado";
+        Assert.False(vm.SalvarCommand.CanExecute(null));
+        vm.TestarCommand.Execute(null);
+        Assert.Contains("3 obras lidas", vm.TesteALicitar);
+        Assert.True(vm.SalvarCommand.CanExecute(null));
+        await vm.SalvarCommand.ExecuteAsync(null);
+        Assert.Equal("Valor estimado", Preferencias.Atual.Mapeamento.Coluna(valor.Campo));
+        Assert.Equal(500_000m, Base.Previstas(BaseDeObras.ALicitar)[0].ValorObra);
+    }
+
+    [Fact]
     public async Task Regra_de_status_vale_na_hora_e_voltar_ao_padrao_desfaz_tudo()
     {
         try

@@ -19,44 +19,63 @@
     @switch (_aba)
     {
         case "planilha":
-            <div class="aviso-config" role="note"><b>Antes de mexer aqui</b>Estes ajustes mudam a forma como o app lê a planilha. Use só quando a planilha mudar, por exemplo uma coluna com nome novo ou um status que o app ainda não conhece. Uma escolha errada pode deixar a Base incompleta neste aparelho. Se isso acontecer, toque em “Voltar ao padrão”, no fim da página.</div>
-            <div class="painel">
-                <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h2 style="margin:0">Arquivo</h2>
-                    @if (App.Base.UltimaLeitura is { } u)
-                    {
-                        <span class="selo concluido">LIDO @u.ToLocalTime().ToString("HH:mm", Formato.PtBr)</span>
-                    }</div>
-                <p class="texto2" style="margin:6px 0 10px;overflow-wrap:anywhere">@(App.Base.Planilha?.Nome ?? "Nenhuma planilha escolhida")</p>
-                <button class="btn linha pequeno" style="width:100%" @onclick="TrocarArquivo">Trocar arquivo</button>
-            </div>
+        case nameof(TabelaMestra.EmLicitacao):
+        case nameof(TabelaMestra.ALicitar):
+            var abaDaPlanilha = _conf?.Abas.FirstOrDefault(a => a.Aba.ToString() == _aba);
+            @if (_aba == "planilha")
+            {
+                <div class="aviso-config" role="note"><b>Antes de mexer aqui</b>Estes ajustes mudam a forma como o app lê a planilha. Use só quando a planilha mudar, por exemplo uma coluna com nome novo ou um status que o app ainda não conhece. Uma escolha errada pode deixar a Base incompleta neste aparelho. Se isso acontecer, toque em “Voltar ao padrão”, no fim da página.</div>
+                <div class="painel">
+                    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h2 style="margin:0">Arquivo</h2>
+                        @if (App.Base.UltimaLeitura is { } u)
+                        {
+                            <span class="selo concluido">LIDO @u.ToLocalTime().ToString("HH:mm", Formato.PtBr)</span>
+                        }</div>
+                    <p class="texto2" style="margin:6px 0 10px;overflow-wrap:anywhere">@(App.Base.Planilha?.Nome ?? "Nenhuma planilha escolhida")</p>
+                    <button class="btn linha pequeno" style="width:100%" @onclick="TrocarArquivo">Trocar arquivo</button>
+                </div>
+            }
             @if (_conf is null)
             {
                 <Aviso Tipo="atencao">A planilha ainda não foi lida neste aparelho. Escolha a planilha mestra e espere a leitura terminar.</Aviso>
             }
             else
             {
-                @if (_conf.Faltando.Count > 0 || _conf.Tabelas.Any(t => !t.Encontrada))
+                @if (abaDaPlanilha is { } aba)
                 {
-                    int n = _conf.Faltando.Count + _conf.Tabelas.Count(t => !t.Encontrada);
-                    <Aviso Tipo="atencao">@(n == 1 ? "1 item não encontrado na planilha." : $"{n} itens não encontrados na planilha.") Escolha o nome novo para o app voltar a ler tudo.</Aviso>
+                    <Aviso Tipo="@(aba.Erro is null ? "ok" : "atencao")">@aba.Situacao</Aviso>
+                    <div class="painel" style="padding:4px 14px">
+                        <div class="item-col">
+                            <span class="nome"><b>Aba na planilha</b><small>@aba.Nome</small></span>
+                            <button class="btn pequeno linha" style="flex:none" @onclick="() => AbrirTabela(aba.Aba)" aria-label="Escolher aba na planilha">@(aba.Encontrada ? "Trocar" : "Escolher")</button>
+                        </div>
+                    </div>
                 }
                 else
                 {
-                    <Aviso Tipo="ok">As @_conf.Campos.Count(c => c.Encontrada) colunas usadas pelo app foram encontradas.</Aviso>
-                }
-                <div class="titulo-secao">Tabelas</div>
-                <div class="painel" style="padding:4px 14px">
-                    @foreach (var t in _conf.Tabelas)
+                    @if (_conf.Faltando.Count > 0 || _conf.Tabelas.Any(t => !t.Encontrada))
                     {
-                        <div class="item-col @(t.Encontrada ? "" : "falta")">
-                            <span class="st @(t.Encontrada ? "ok" : "falta")">@(t.Encontrada ? "✓" : "!")</span>
-                            <span class="nome"><b>@CamposMestra.NomeDaTabela(t.Tabela)</b><small>@(t.Encontrada ? $"{t.Nome} · {Formato.Plural(t.Linhas, "linha", "linhas")}" : $"“{t.Nome}” não existe mais")</small></span>
-                            <button class="btn pequeno @(t.Encontrada ? "linha" : "primario")" style="flex:none" @onclick="() => AbrirTabela(t.Tabela)">@(t.Encontrada ? "Trocar" : "Escolher")</button>
-                        </div>
+                        int n = _conf.Faltando.Count + _conf.Tabelas.Count(t => !t.Encontrada);
+                        <Aviso Tipo="atencao">@(n == 1 ? "1 item não encontrado na planilha." : $"{n} itens não encontrados na planilha.") Escolha o nome novo para o app voltar a ler tudo.</Aviso>
                     }
-                </div>
+                    else
+                    {
+                        <Aviso Tipo="ok">As @_conf.Campos.Count(c => c.Encontrada) colunas usadas pelo app foram encontradas.</Aviso>
+                    }
+                    <div class="titulo-secao">Tabelas</div>
+                    <div class="painel" style="padding:4px 14px">
+                        @foreach (var t in _conf.Tabelas)
+                        {
+                            <div class="item-col @(t.Encontrada ? "" : "falta")">
+                                <span class="st @(t.Encontrada ? "ok" : "falta")">@(t.Encontrada ? "✓" : "!")</span>
+                                <span class="nome"><b>@CamposMestra.NomeDaTabela(t.Tabela)</b><small>@(t.Encontrada ? $"{t.Nome} · {Formato.Plural(t.Linhas, "linha", "linhas")}" : $"“{t.Nome}” não existe mais")</small></span>
+                                <button class="btn pequeno @(t.Encontrada ? "linha" : "primario")" style="flex:none" @onclick="() => AbrirTabela(t.Tabela)">@(t.Encontrada ? "Trocar" : "Escolher")</button>
+                            </div>
+                        }
+                    </div>
+                }
                 <div class="titulo-secao">Colunas usadas pelo app</div>
-                @foreach (var grupo in _conf.Campos.GroupBy(c => c.Campo.Tabela))
+                @foreach (var grupo in (abaDaPlanilha?.Campos ?? _conf.Campos).GroupBy(c => c.Campo.Tabela))
                 {
                     <div class="painel" style="padding:4px 14px">
                         <h2 style="margin:10px 0 0">@CamposMestra.NomeDaTabela(grupo.Key)</h2>
@@ -66,7 +85,7 @@
                             <div class="item-col @(falta ? "falta" : "")">
                                 <span class="st @(c.Encontrada ? "ok" : falta ? "falta" : "opcional")">@(c.Encontrada ? "✓" : falta ? "!" : "–")</span>
                                 <span class="nome"><b>@c.Campo.Rotulo</b><small>@(c.Encontrada ? c.Coluna : falta ? $"“{c.Coluna}” não existe mais" : "Opcional, não está na planilha")</small></span>
-                                <button class="btn pequeno @(falta ? "primario" : "linha")" style="flex:none" @onclick="() => AbrirColuna(c.Campo)" aria-label="@(falta ? "Escolher" : "Trocar") @c.Campo.Rotulo">@(falta ? "Escolher" : "Trocar")</button>
+                                <button class="btn pequeno @(falta ? "primario" : "linha")" style="flex:none" @onclick="() => AbrirColuna(c.Campo)" aria-label="@(falta ? "Escolher" : "Trocar") @c.Campo.Rotulo" disabled="@(abaDaPlanilha is not null && !abaDaPlanilha.Opcoes(c.Campo).Any())">@(falta ? "Escolher" : "Trocar")</button>
                             </div>
                         }
                     </div>
@@ -75,7 +94,15 @@
                 {
                     <div class="painel">
                         <Aviso Tipo="@(_testeOk ? "ok" : "erro")">@_resultado</Aviso>
-                        @if (_amostra.Count > 0)
+                        @if (abaDaPlanilha is { } testada && _dadosTeste is { } dados)
+                        {
+                            <p class="texto2">@dados.ResumoDaAba(testada.Aba)</p>
+                            @foreach (string aviso in dados.AvisosDaAba(testada.Aba).Take(3))
+                            {
+                                <p class="texto2">@aviso</p>
+                            }
+                        }
+                        else if (_amostra.Count > 0)
                         {
                             <b style="font-size:14px">Primeiras linhas</b>
                             <div class="previa"><table>
@@ -160,9 +187,8 @@
 </div>
 <Ocupado Texto="@Trabalhando" />
 
-<Folha Aberta="_escolhendoTabela is not null" Titulo="@($"Tabela de {(_escolhendoTabela is { } et ? CamposMestra.NomeDaTabela(et).ToLowerInvariant() : "")}")" AoFechar="() => _escolhendoTabela = null">
-    <p class="texto2" style="margin:0 0 8px">Tabelas que existem na planilha.</p>
-    @foreach (var nome in _conf?.TabelasDaPlanilha ?? [])
+<Folha Aberta="_escolhendoTabela is not null" Titulo="@TituloDaEscolha" AoFechar="() => _escolhendoTabela = null">
+    @foreach (var nome in OpcoesDaTabela)
     {
         bool on = _escolhendoTabela is { } t && string.Equals(_mapa.Tabela(t), nome, StringComparison.OrdinalIgnoreCase);
         <button class="opcao @(on ? "on" : "")" @onclick="() => EscolherTabela(nome)"><span style="overflow-wrap:anywhere">@nome</span><span class="marca"></span></button>
@@ -170,12 +196,14 @@
 </Folha>
 
 <Folha Aberta="_escolhendoCampo is not null" Titulo="@($"Coluna para “{_escolhendoCampo?.Rotulo}”")" AoFechar="() => _escolhendoCampo = null">
-    <p class="texto2" style="margin:0 0 8px">Colunas da tabela na planilha, com um exemplo de valor.</p>
+    <p class="texto2" style="margin:0 0 8px">Colunas na planilha, com um exemplo de valor.</p>
     <div class="busca"><input type="search" placeholder="Pesquisar coluna" aria-label="Pesquisar coluna" value="@_pesquisa" @oninput="e => _pesquisa = e.Value?.ToString() ?? string.Empty" /></div>
     <div style="max-height:44vh;overflow:auto">
         @foreach (var col in ColunasDaTabela())
         {
-            bool on = _escolhendoCampo is { } ec && string.Equals(_mapa.Coluna(ec), col.Nome, StringComparison.OrdinalIgnoreCase);
+            bool on = _escolhendoCampo is { } ec && string.Equals(
+                _conf?.Abas.FirstOrDefault(a => a.Aba == ec.Tabela)?.Campos.FirstOrDefault(c => c.Campo == ec)?.Coluna ?? _mapa.Coluna(ec),
+                col.Nome, StringComparison.OrdinalIgnoreCase);
             <button class="opcao opcao-col @(on ? "on" : "")" @onclick="() => EscolherColuna(col.Nome)"><span>@col.Nome<small>@(col.Exemplo is null ? "sem valor nas primeiras linhas" : "ex.: " + col.Exemplo)</small></span><span class="marca"></span></button>
         }
     </div>
@@ -187,7 +215,9 @@
 </Folha>
 
 @code {
-    private static readonly (string Id, string Nome)[] Abas = [("planilha", "Planilha"), ("status", "Status"), ("diagnostico", "Diagnóstico")];
+    private static readonly (string Id, string Nome)[] Abas =
+        [("planilha", "Planilha"), ("status", "Status"), ("diagnostico", "Diagnóstico"),
+            .. CamposMestra.AbasDeObras.Select(aba => (aba.ToString(), CamposMestra.NomeDaTabela(aba)))];
     private static readonly (SituacaoContrato Sit, string Nome)[] Situacoes =
         [(SituacaoContrato.Andamento, "Andamento"), (SituacaoContrato.Concluido, "Concluído"), (SituacaoContrato.Ignorado, "Não mostrar")];
 
@@ -200,6 +230,14 @@
     private string? _resultado;
     private bool _testeOk, _mudou, _confirmarPadrao, _copiado;
     private IReadOnlyList<ObraLida> _amostra = [];
+    private MestraImportada? _dadosTeste;
+
+    private string TituloDaEscolha => _escolhendoTabela is not { } tabela ? "" :
+        CamposMestra.AbasDeObras.Contains(tabela) ? "Escolher aba na planilha" : $"Tabela de {CamposMestra.NomeDaTabela(tabela).ToLowerInvariant()}";
+
+    private IReadOnlyList<string> OpcoesDaTabela =>
+        _conf?.Abas.FirstOrDefault(a => a.Aba == _escolhendoTabela)?.AbasDaPlanilha ?? _conf?.TabelasDaPlanilha ?? [];
+
 
     private static string Versao => typeof(ConfigBase).Assembly.GetName().Version?.ToString(3) ?? "";
 
@@ -228,6 +266,7 @@
         _testeOk = false;
         _resultado = null;
         _amostra = [];
+        _dadosTeste = null;
     }
 
     private void AbrirTabela(TabelaMestra t) => _escolhendoTabela = t;
@@ -248,9 +287,15 @@
 
     private IEnumerable<ColunaDaPlanilha> ColunasDaTabela()
     {
-        var t = _conf?.Tabelas.FirstOrDefault(x => _escolhendoCampo is { } c && x.Tabela == c.Tabela);
+        if (_escolhendoCampo is not { } campo)
+        {
+            return [];
+        }
+
+        var t = _conf?.Tabelas.FirstOrDefault(x => x.Tabela == campo.Tabela);
+        var aba = _conf?.Abas.FirstOrDefault(x => x.Aba == campo.Tabela);
         string busca = Normalizacao.Busca(_pesquisa);
-        return (t?.Colunas ?? []).Where(c => busca.Length == 0 || Normalizacao.Busca(c.Nome).Contains(busca, StringComparison.Ordinal));
+        return (aba?.Opcoes(campo) ?? t?.Colunas ?? []).Where(c => busca.Length == 0 || Normalizacao.Busca(c.Nome).Contains(busca, StringComparison.Ordinal));
     }
 
     private async Task EscolherColuna(string nome)
@@ -263,9 +308,11 @@
 
     private Task Testar() => Executar("Lendo a planilha com estas colunas…", async () =>
     {
+        _dadosTeste = null;
         try
         {
             var dados = await App.Base.TestarAsync(_mapa);
+            _dadosTeste = dados;
             _testeOk = true;
             _resultado = $"Leitura de teste ok: {Formato.Plural(dados.Obras.Count, "obra", "obras")}, {Formato.Plural(dados.Medicoes.Count, "medição", "medições")} e {Formato.Plural(dados.Empenhos.Count, "empenho", "empenhos")}.";
             _amostra = [.. dados.Obras.Take(3)];
@@ -282,7 +329,9 @@
     {
         await App.Base.SalvarMapeamentoAsync(_mapa);
         _mudou = false;
-        _resultado = "Colunas salvas. A Base foi lida de novo com elas.";
+        _testeOk = App.Base.Estado == EstadoBase.Atualizada;
+        _resultado = _testeOk ? "Colunas salvas. A Base foi lida de novo com elas." : $"Colunas salvas. {App.Base.Mensagem}";
+        _dadosTeste = null;
         _amostra = [];
         await Conferir();
     });
@@ -296,12 +345,17 @@
         _testeOk = false;
         _resultado = null;
         _amostra = [];
+        _dadosTeste = null;
         await Conferir();
     });
 
     private Task TrocarArquivo() => Executar("Lendo a planilha…", async () =>
     {
         await App.Base.EscolherPlanilhaAsync();
+        _testeOk = false;
+        _resultado = null;
+        _amostra = [];
+        _dadosTeste = null;
         await Conferir();
     });
 

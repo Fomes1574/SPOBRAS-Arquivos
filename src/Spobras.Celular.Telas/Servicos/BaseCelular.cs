@@ -199,7 +199,14 @@ public sealed class BaseCelular
     public Task<MestraImportada> TestarAsync(MapeamentoMestra mapa) => Task.Run(() =>
     {
         using var planilha = new LeitorXlsx(Path.Combine(_plataforma.PastaDoApp, "base", "mestra-lida.xlsx"));
-        return ImportadorMestra.Importar(planilha, mapa);
+        var dados = ImportadorMestra.Importar(planilha, mapa);
+        var anterior = Mapeamento;
+        if (CamposMestra.AbasDeObras.Any(aba => mapa.MudouNaAba(aba, anterior)))
+        {
+            ConferenciaMestra.Conferir(planilha, mapa).ValidarMudancasNasAbas(mapa, anterior);
+        }
+
+        return dados;
     });
 
     /// <summary>Guarda o mapeamento e le a planilha de novo com ele.</summary>

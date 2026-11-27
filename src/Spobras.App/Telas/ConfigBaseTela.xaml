@@ -3,6 +3,55 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Spobras.App.ViewModels">
     <!-- Configuracoes da base (engrenagem da Base de dados): colunas e tabelas da mestra, status e diagnostico. -->
+    <UserControl.Resources>
+        <DataTemplate x:Key="ConfiguracaoDeAba">
+            <StackPanel Margin="0,14,0,0" MaxWidth="720">
+                <Border Style="{StaticResource Painel}">
+                    <StackPanel>
+                        <TextBlock Text="Aba na planilha" Style="{StaticResource TituloPainel}" />
+                        <ComboBox ItemsSource="{Binding Tabela.Opcoes}" SelectedItem="{Binding Tabela.Escolhida}" MinHeight="34"
+                                  Margin="0,8,0,6" AutomationProperties.Name="Aba na planilha" />
+                        <TextBlock Text="{Binding Situacao}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Painel}" Margin="0,14,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Colunas usadas pelo app" Style="{StaticResource TituloPainel}" />
+                        <ItemsControl ItemsSource="{Binding Campos}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="22" />
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="3*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Situacao}" VerticalAlignment="Center" FontWeight="Bold" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Rotulo}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <ComboBox Grid.Column="2" ItemsSource="{Binding Opcoes}" SelectedItem="{Binding Coluna}" MinHeight="32"
+                                                  AutomationProperties.Name="{Binding Rotulo}" ToolTip="{Binding Exemplo}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Painel}" Margin="0,14,0,0"
+                        DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                    <StackPanel>
+                        <WrapPanel>
+                            <Button Style="{StaticResource BotaoSecundario}" Content="Testar leitura" Command="{Binding TestarCommand}" Margin="0,0,8,8" />
+                            <Button Style="{StaticResource BotaoPrimario}" Content="Salvar" Command="{Binding SalvarCommand}" Margin="0,0,8,8" />
+                            <Button Style="{StaticResource BotaoLinha}" Content="Voltar ao padrão" Command="{Binding VoltarAoPadraoCommand}" Margin="0,0,0,8" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding ResultadoTeste}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding TesteEmLicitacao}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding TesteALicitar}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Margin="40,24,40,32" MaxWidth="1200" HorizontalAlignment="Left">
             <Button Style="{StaticResource BotaoLink}" Content="‹ Base de dados" HorizontalAlignment="Left" Command="{Binding VoltarCommand}" MinHeight="36" />
@@ -148,6 +197,12 @@
                             </ItemsControl>
                         </StackPanel>
                     </Border>
+                </TabItem>
+                <TabItem Header="Em licitação" Padding="14,8" FontSize="14">
+                    <ContentControl Content="{Binding EmLicitacao}" ContentTemplate="{StaticResource ConfiguracaoDeAba}" />
+                </TabItem>
+                <TabItem Header="A licitar" Padding="14,8" FontSize="14">
+                    <ContentControl Content="{Binding ALicitar}" ContentTemplate="{StaticResource ConfiguracaoDeAba}" />
                 </TabItem>
             </TabControl>
         </StackPanel>

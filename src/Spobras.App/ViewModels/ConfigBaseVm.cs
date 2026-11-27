@@ -61,6 +61,8 @@ public sealed partial class TabelaConfigVm(TabelaMestra tabela, IReadOnlyList<st
     partial void OnEscolhidaChanged(string? value) => aoMudar(this);
 }
 
+public sealed record AbaConfigVm(TabelaConfigVm Tabela, string Situacao, IReadOnlyList<CampoConfigVm> Campos);
+
 /// <summary>Um status do contrato da planilha e a situacao escolhida (andamento, concluido, nao mostrar).</summary>
 public sealed partial class StatusConfigVm(string status, int obras, int situacao, bool novo, Action<StatusConfigVm> aoMudar) : ObservableObject
 {
@@ -113,6 +115,18 @@ public sealed partial class ConfigBaseVm : TelaVm
     public ObservableCollection<string> Amostra { get; } = [];
 
     [ObservableProperty]
+    private AbaConfigVm? _emLicitacao;
+
+    [ObservableProperty]
+    private AbaConfigVm? _aLicitar;
+
+    [ObservableProperty]
+    private string _testeEmLicitacao = "";
+
+    [ObservableProperty]
+    private string _testeALicitar = "";
+
+    [ObservableProperty]
     private int _aba;
 
     [ObservableProperty]
@@ -143,8 +157,7 @@ public sealed partial class ConfigBaseVm : TelaVm
         _mapa = _preferencias.Atual.Mapeamento;
         Mudou = false;
         TesteOk = false;
-        ResultadoTeste = "";
-        Amostra.Clear();
+        LimparTeste();
         Resultado = "";
         Conferir();
         CarregarStatus();
@@ -159,12 +172,15 @@ public sealed partial class ConfigBaseVm : TelaVm
         _carregando = true;
         Tabelas.Clear();
         Campos.Clear();
+        EmLicitacao = null;
+        ALicitar = null;
         var fonte = _base.Fonte(Fontes.Mestra);
         Arquivo = fonte is null ? "Nenhuma planilha escolhida (Fontes de dados)." : $"{Path.GetFileName(fonte.Caminho)} · lida em {fonte.UltimaLeitura?.ToLocalTime():dd/MM/yyyy 'às' HH:mm}";
         if (CaminhoDaMestra is not { } caminho)
         {
             SituacaoDasColunas = "A planilha mestra não foi encontrada no caminho escolhido. Confira em Fontes de dados.";
             FaltaAlgo = true;
+            MostrarAbasIndisponiveis();
             _carregando = false;
             return;
         }
@@ -179,6 +195,7 @@ public sealed partial class ConfigBaseVm : TelaVm
         {
             SituacaoDasColunas = "Não foi possível abrir a planilha: " + ex.Message;
             FaltaAlgo = true;
+            MostrarAbasIndisponiveis();
             _carregando = false;
             return;
         }
@@ -204,6 +221,9 @@ public sealed partial class ConfigBaseVm : TelaVm
             });
         }
 
+        EmLicitacao = MontarAba(conf.Abas.Single(a => a.Aba == TabelaMestra.EmLicitacao));
+        ALicitar = MontarAba(conf.Abas.Single(a => a.Aba == TabelaMestra.ALicitar));
+
         int faltam = conf.Faltando.Count + conf.Tabelas.Count(t => !t.Encontrada);
         FaltaAlgo = faltam > 0;
         SituacaoDasColunas = faltam switch
@@ -213,6 +233,28 @@ public sealed partial class ConfigBaseVm : TelaVm
             _ => $"{faltam} itens não encontrados na planilha. Escolha o nome novo para o app voltar a ler tudo.",
         };
         _carregando = false;
+    }
+
+    private void MostrarAbasIndisponiveis()
+    {
+        EmLicitacao = new(new(TabelaMestra.EmLicitacao, [], TabelaMudou), SituacaoDasColunas, []);
+        ALicitar = new(new(TabelaMestra.ALicitar, [], TabelaMudou), SituacaoDasColunas, []);
+    }
+
+    private AbaConfigVm MontarAba(ConferenciaAbaMestra aba)
+    {
+        var tabela = new TabelaConfigVm(aba.Aba, aba.AbasDaPlanilha, TabelaMudou)
+        {
+            Escolhida = aba.Encontrada ? aba.Nome : null,
+            Encontrada = aba.Encontrada,
+        };
+        var campos = aba.Campos.Select(c => new CampoConfigVm(c.Campo, [.. aba.Opcoes(c.Campo).Select(o => o.Nome)], CampoMudou)
+        {
+            Coluna = c.Encontrada ? c.Coluna : null,
+            Encontrada = c.Encontrada,
+            Exemplo = aba.Colunas.FirstOrDefault(o => o.Nome == c.Coluna)?.Exemplo ?? "",
+        });
+        return new(tabela, aba.Situacao, [.. campos]);
     }
 
     private void TabelaMudou(TabelaConfigVm t)
@@ -241,15 +283,25 @@ public sealed partial class ConfigBaseVm : TelaVm
     {
         Mudou = true;
         TesteOk = false;
-        ResultadoTeste = "";
-        Amostra.Clear();
+        LimparTeste();
         Conferir();
     }
+
+    private void LimparTeste()
+    {
+        ResultadoTeste = "";
+        TesteEmLicitacao = "";
+        TesteALicitar = "";
+        Amostra.Clear();
+    }
+
+    private static string ResumoDaAba(MestraImportada dados, TabelaMestra aba) =>
+        string.Join(Environment.NewLine, new[] { dados.ResumoDaAba(aba) }.Concat(dados.AvisosDaAba(aba).Take(3)));
 
     [RelayCommand]
     private void Testar()
     {
-        Amostra.Clear();
+        LimparTeste();
         if (CaminhoDaMestra is not { } caminho)
         {
             TesteOk = false;
@@ -261,6 +313,12 @@ public sealed partial class ConfigBaseVm : TelaVm
         {
             using var planilha = _abrir(caminho);
             var dados = ImportadorMestra.Importar(planilha, _mapa);
+            TesteEmLicitacao = ResumoDaAba(dados, TabelaMestra.EmLicitacao);
+            TesteALicitar = ResumoDaAba(dados, TabelaMestra.ALicitar);
+            if (CamposMestra.AbasDeObras.Any(aba => _mapa.MudouNaAba(aba, _preferencias.Atual.Mapeamento)))
+            {
+                ConferenciaMestra.Conferir(planilha, _mapa).ValidarMudancasNasAbas(_mapa, _preferencias.Atual.Mapeamento);
+            }
             TesteOk = true;
             ResultadoTeste = $"Leitura de teste ok: {dados.Obras.Count:N0} obras, {dados.Medicoes.Count:N0} medições e {dados.Empenhos.Count:N0} empenhos.";
             foreach (var o in dados.Obras.Take(3))
@@ -268,7 +326,7 @@ public sealed partial class ConfigBaseVm : TelaVm
                 Amostra.Add($"{o.Contrato} · {o.Empreendimento} · OS {FormatoBase.Data(o.DataOs)} · {FormatoBase.Reais(o.SaldoAPagar)}");
             }
         }
-        catch (ImportacaoInvalidaException ex)
+        catch (Exception ex) when (ex is ImportacaoInvalidaException or IOException or UnauthorizedAccessException or Spobras.Documentos.Planilhas.PlanilhaInvalidaException)
         {
             TesteOk = false;
             ResultadoTeste = ex.Message.Replace(" A base anterior foi mantida.", "", StringComparison.Ordinal);

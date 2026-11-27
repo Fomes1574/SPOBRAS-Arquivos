@@ -15,6 +15,23 @@ public sealed record MestraImportada(
 
     /// <summary>Aba "A Licitar"; null = nao lida (os dados anteriores ficam).</summary>
     public IReadOnlyList<ObraPrevista>? ALicitar { get; init; }
+
+    public IReadOnlyList<ObraPrevista>? ObrasDaAba(TabelaMestra aba) => aba switch
+    {
+        TabelaMestra.EmLicitacao => EmLicitacao,
+        TabelaMestra.ALicitar => ALicitar,
+        _ => throw new ArgumentOutOfRangeException(nameof(aba)),
+    };
+
+    public IEnumerable<string> AvisosDaAba(TabelaMestra aba)
+    {
+        string nome = CamposMestra.NomeDaTabela(aba);
+        return Avisos.Where(a => a.StartsWith(nome + ":", StringComparison.Ordinal) || a.StartsWith(nome + ",", StringComparison.Ordinal));
+    }
+
+    public string ResumoDaAba(TabelaMestra aba) => ObrasDaAba(aba) is { } obras
+        ? $"{CamposMestra.NomeDaTabela(aba)}: {(obras.Count == 1 ? "1 obra lida" : $"{obras.Count:N0} obras lidas")}."
+        : $"{CamposMestra.NomeDaTabela(aba)}: leitura indisponível.";
 }
 
 /// <summary>
@@ -32,7 +49,7 @@ public static class ImportadorMestra
     {
         mapa ??= MapeamentoMestra.Padrao;
         var existentes = planilha.Tabelas().Select(t => t.Nome).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var t in Enum.GetValues<TabelaMestra>())
+        foreach (var t in CamposMestra.TabelasNomeadas)
         {
             if (!existentes.Contains(mapa.Tabela(t)))
             {
@@ -50,8 +67,8 @@ public static class ImportadorMestra
         }
 
         // As bases sem contrato nunca impedem a leitura das obras em andamento: so avisam.
-        var licitacao = ImportadorLicitacoes.Ler(planilha, BaseDeObras.EmLicitacao);
-        var aLicitar = ImportadorLicitacoes.Ler(planilha, BaseDeObras.ALicitar);
+        var licitacao = ImportadorLicitacoes.Ler(planilha, BaseDeObras.EmLicitacao, mapa);
+        var aLicitar = ImportadorLicitacoes.Ler(planilha, BaseDeObras.ALicitar, mapa);
         avisos.AddRange(licitacao.Avisos);
         avisos.AddRange(aLicitar.Avisos);
         return new MestraImportada(obras, medicoes, empenhos, originais, avisos) { EmLicitacao = licitacao.Obras, ALicitar = aLicitar.Obras };

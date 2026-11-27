@@ -83,6 +83,55 @@ public class ConfiguracaoBaseTests : IDisposable
     }
 
     [Fact]
+    public void Escolher_aba_e_colunas_novas_recupera_a_base_sem_misturar_valores()
+    {
+        var p = BaseSintetica.Mestra();
+        var licitacoes = p.AbasPorNome["Em licitação"];
+        p.AbasPorNome.Remove("Em licitação");
+        p.Aba("Obras em disputa", licitacoes);
+        var cabecalho = licitacoes[3];
+        cabecalho[5] = "Unidade";
+        cabecalho[8] = "Estimativa base";
+        cabecalho[9] = "Estimativa final";
+
+        var original = MapeamentoMestra.Padrao;
+        var mapa = original.ComTabela(TabelaMestra.EmLicitacao, "Obras em disputa");
+        var conferencia = ConferenciaMestra.Conferir(p, mapa);
+        Assert.True(conferencia.Ok);
+        var aba = conferencia.Abas.Single(a => a.Aba == TabelaMestra.EmLicitacao);
+        Assert.Equal(4, aba.LinhaCabecalho);
+        Assert.Contains(aba.Colunas, c => c.Nome == "Unidade" && c.Exemplo == "CEU Épsilon");
+        Assert.Throws<ImportacaoInvalidaException>(() => conferencia.ValidarMudancasNasAbas(mapa, original));
+        var incompleta = ImportadorMestra.Importar(p, mapa);
+        Assert.Null(incompleta.EmLicitacao);
+        Assert.Equal(3, incompleta.ALicitar!.Count);
+        Assert.Equal(5, incompleta.Obras.Count);
+
+        mapa = mapa.ComColuna(CamposMestra.Campo(aba.Aba, "Nome da Obra"), "Unidade")
+            .ComColuna(CamposMestra.Campo(aba.Aba, "Valor do Contrato com ADM"), "Estimativa base")
+            .ComColuna(CamposMestra.Campo(aba.Aba, "Recursos para"), "Estimativa final");
+        ConferenciaMestra.Conferir(p, mapa).ValidarMudancasNasAbas(mapa, original);
+        var dados = ImportadorMestra.Importar(p, mapa);
+        Assert.Equal(1_000_000m, dados.EmLicitacao![0].ValorObra);
+        Assert.Equal(1_100_000m, dados.EmLicitacao[0].ValorComRemuneracao);
+        Assert.Equal(500_000m, dados.ALicitar![0].ValorObra);
+        Assert.Empty(dados.AvisosDaAba(aba.Aba));
+    }
+
+    [Fact]
+    public void A_mesma_aba_nao_pode_alimentar_duas_bases()
+    {
+        var mapa = MapeamentoMestra.Padrao.ComTabela(TabelaMestra.EmLicitacao, "A Licitar")
+            .ComColuna(CamposMestra.Campo(TabelaMestra.EmLicitacao, "Valor do Contrato com ADM"), "Valor do Contrato");
+        var p = BaseSintetica.Mestra();
+        var dados = ImportadorMestra.Importar(p, mapa);
+        Assert.Null(dados.EmLicitacao);
+        Assert.NotEmpty(dados.ALicitar!);
+        Assert.Throws<ImportacaoInvalidaException>(() =>
+            ConferenciaMestra.Conferir(p, mapa).ValidarMudancasNasAbas(mapa, MapeamentoMestra.Padrao));
+    }
+
+    [Fact]
     public void Empresa_com_grafias_diferentes_vira_uma_opcao_e_filtra_todas_as_grafias()
     {
         var p = BaseSintetica.Mestra();

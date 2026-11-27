@@ -46,6 +46,34 @@ public sealed class BasesPrevistasCelularTests : IDisposable
     }
 
     [Fact]
+    public async Task Guarda_o_mapeamento_da_aba_renomeada_e_rele_a_mesma_planilha()
+    {
+        var planilha = AmostraCelular.Mestra();
+        var aba = planilha.AbasPorNome["A Licitar"];
+        planilha.AbasPorNome.Remove("A Licitar");
+        planilha.Aba("Obras em planejamento", aba);
+        aba[3][8] = "Valor estimado";
+        XlsxSintetico.Gravar(planilha, _p.Mestra);
+        byte[] original = File.ReadAllBytes(_p.Mestra);
+
+        var app = await AppComBase();
+        Assert.NotEmpty(app.Base.Previstas(BaseDeObras.EmLicitacao));
+        Assert.Empty(app.Base.Previstas(BaseDeObras.ALicitar));
+        var mapa = app.Base.Mapeamento.ComTabela(TabelaMestra.ALicitar, "Obras em planejamento");
+        await Assert.ThrowsAsync<Spobras.Dados.Base.ImportacaoInvalidaException>(() => app.Base.TestarAsync(mapa));
+        mapa = mapa.ComColuna(CamposMestra.Campo(TabelaMestra.ALicitar, "Valor do Contrato"), "Valor estimado");
+        var teste = await app.Base.TestarAsync(mapa);
+        Assert.Equal(2, teste.ALicitar!.Count);
+        Assert.Empty(app.Base.Previstas(BaseDeObras.ALicitar));
+        await app.Base.SalvarMapeamentoAsync(mapa);
+
+        var reaberto = new AppCelular(_p, () => Hoje);
+        Assert.Equal("Obras em planejamento", reaberto.Base.Mapeamento.Tabela(TabelaMestra.ALicitar));
+        Assert.Equal(500_000m, reaberto.Base.Previstas(BaseDeObras.ALicitar)[0].ValorObra);
+        Assert.Equal(original, File.ReadAllBytes(_p.Mestra));
+    }
+
+    [Fact]
     public async Task Filtro_de_cada_base_fica_guardado_separado()
     {
         var app = await AppComBase();

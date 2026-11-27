@@ -1,5 +1,13 @@
 # Progresso
 
+## Configurações de Em licitação e A licitar (27/11/2026)
+
+- Na engrenagem da Base, Windows e Android mostram as abas “Em licitação” e “A licitar”. Cada uma permite escolher a aba de origem e as colunas, ver a linha do cabeçalho, testar a leitura e salvar o mapeamento local.
+- O teste mostra quantas obras foram lidas e os avisos da aba. O app só salva uma alteração depois de encontrar os campos obrigatórios da base alterada. Um cabeçalho parcial ajuda a remapear colunas renomeadas. Se todas as colunas conhecidas perderem o nome ao mesmo tempo, o cabeçalho ainda precisa ser identificado pelo nome de alguma coluna.
+- Uma falha de leitura preserva os dados anteriores daquela base e as demais seguem atualizando. Cada base usa sua própria origem. A planilha mestra é somente leitura e a coluna com os 10% continua servindo para conferência.
+- Testes com dados sintéticos cobrem troca da aba e de colunas, separação das bases, persistência no Android, o fluxo de teste e salvamento no Windows e a integridade do arquivo mestra. O teste de recuperação do rascunho no Windows passou a esperar a fila de miniaturas antes de simular a interrupção.
+- Conferência no PC de trabalho segue pendente para a quebra de página do Excel e o nome do PDF de vários contratos.
+
 ## Bases Em licitação e A licitar, cronograma e formatação (19/11/2026)
 
 Implementado o que estava em `PLANO_LICITACOES.md` e `PLANO_CRONOGRAMA.md`.
@@ -62,7 +70,6 @@ Implementado o que estava em `PLANO_LICITACOES.md` e `PLANO_CRONOGRAMA.md`.
   - Valor escrito como texto numa célula agora é aceito.
 
 **Pendente:**
-- **Configurações da base:** a engrenagem ainda não tem uma aba própria para "Em licitação" e "A licitar". Hoje as colunas são achadas pelo nome e, se faltar uma, a base avisa.
 - **Antes:** conferir no PC do trabalho o fitToWidth do Excel com quebra de página e o nome "Resumo dos contratos - AAAA-MM-DD.pdf".
 
 ## Modelos Excel retirado em 19/11/2026
