@@ -1,5 +1,23 @@
 # Progresso
 
+## Relatório fotográfico: plano do modelo "Ficha da obra + fotos" (27/11/2026)
+
+Fase de projeto, sem mudança no código. O plano está em `PLANO_RELATORIO_FICHA.md`. Ele foi decidido com o usuário a partir de quatro protótipos feitos fora do repositório, com dados fictícios.
+
+**Decidido**
+- **Modelos:** dois no mesmo rascunho, "Relatório fotográfico" (o de hoje) e "Ficha da obra + fotos", com a tela mudando na hora.
+- **Campos:** uma data só; a Descrição geral e as Observações da vistoria são o mesmo texto.
+- **Foto de abertura:** liga e desliga por um interruptor.
+- **Itens:** existem nos dois modelos, com filtro, vínculo em lote, "Salvar" e "Cancelar" ao criar, e "Apagar item" com Desfazer.
+- **Papel sem número da foto:** nada de "Foto 03" nem de referências como "Fotos 03 a 05". Embaixo de cada foto saem a legenda, o item e a descrição, só o que estiver preenchido.
+- **Página de fotos:** o mesmo quadro para todas, como hoje. A opção "Ajustar à foto" foi descartada.
+- **Ordenar:** por legenda ou item, por formato, por nome ou por data, além de arrastar. As ordenações se combinam.
+
+**Perguntas abertas** (seção 9 do plano)
+- A coluna `OBJETO` da planilha de medições traz o objeto integral do contrato?
+- O cronograma dos itens fica ou sai?
+- A faixa de item começa ligada ou desligada?
+
 ## Bases Em licitação e A licitar, cronograma e formatação (19/11/2026)
 
 Implementado o que estava em `PLANO_LICITACOES.md` e `PLANO_CRONOGRAMA.md`.
