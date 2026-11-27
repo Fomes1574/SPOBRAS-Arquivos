@@ -1,6 +1,8 @@
 # Plano: relatório fotográfico com "Ficha da obra + fotos", itens e ordenação
 
-Fase de projeto (27/11/2026). Nada implementado. Decisões tomadas com o usuário sobre três protótipos fora do repositório, com dados fictícios. Quando for implementado, atualizar a seção 4.4 de `ESPECIFICACAO.md`: o número "Foto 01" deixa de sair no papel e a data passa a ser uma só.
+Implementado em 27/11/2026 no PC e no celular (ver `PROGRESSO.md`). As decisões vieram de quatro protótipos fora do repositório, com dados fictícios. A seção 4.4 de `ESPECIFICACAO.md` foi atualizada.
+
+Ficou de fora, à espera de resposta (seção 9): o cronograma dos itens e o objeto integral. A faixa de item começa desligada.
 
 ## 1. Dois modelos, um rascunho
 

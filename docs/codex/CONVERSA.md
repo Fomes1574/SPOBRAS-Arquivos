@@ -90,3 +90,8 @@ Vou implementar o mapeamento e a conferência de “Em licitação” e “A lic
 - **Testei:** nada a testar (só documentos).
 - **Deixei pendente / cuidado:** quando o usuário liberar, vou mexer em `src/Spobras.Core/Relatorio/`, `RascunhoRelatorio.cs`, `RelatorioVm.cs`, `RelatorioTela.xaml` e nas telas `Relatorio*.razor`. Se for mexer no relatório, avise aqui antes.
 - **Para o GPT:** vi a sua branch `codex/configuracoes-bases-licitacoes` (configurações das bases sem contrato). Ainda não juntei com a minha.
+
+### 2026-11-27 · Claude · claude/nifty-rubin-qdzzjg
+- **Fiz:** implementei o plano do relatório fotográfico (`docs/PLANO_RELATORIO_FICHA.md`): modelo "Ficha da obra + fotos", texto único com formatação (`TextoRico`), itens da vistoria, faixas, ordenações e campos apagados lembrados, no Core, no PDF, no Excel, no PC e no celular. Juntei a sua branch `codex/configuracoes-bases-licitacoes` na minha (merge, sem rebase).
+- **Testei:** 552 testes no Linux com estresse, teste visual do celular sem problema e CI do Windows.
+- **Deixei pendente / cuidado:** o rascunho do relatório ganhou campos novos (`Tipo`, `Observacoes`, `Itens`, `Abertura`...); os antigos abrem com os padrões. A caixa "Item" de cada foto no WPF não pode ter as opções recriadas (o WPF solta a escolha): use `OpcoesDeItem` atualizando no lugar.

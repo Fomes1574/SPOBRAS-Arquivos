@@ -193,11 +193,14 @@ Manter como referência o Relatório CEU Jardim Paulistano. O protótipo anterio
 
 #### Dados
 
-Cabeçalho repetido: logo SPOBRAS, RELATÓRIO FOTOGRÁFICO, SÃO PAULO OBRAS - SPOBRAS, data e contratada, omitindo campos variáveis vazios.
+Dois modelos no mesmo rascunho (decisão de 27/11/2026, ver `PLANO_RELATORIO_FICHA.md`):
+- **Relatório fotográfico:** cabeçalho repetido em todas as páginas (logo SPOBRAS, RELATÓRIO FOTOGRÁFICO, SÃO PAULO OBRAS - SPOBRAS, data e os campos preenchidos), omitindo campos variáveis vazios.
+- **Ficha da obra + fotos:** na primeira página, a ficha "Relatório de Vistoria" (escola em destaque, dados em 2 colunas com a foto de abertura ou 3 sem ela, objeto do contrato, observações da vistoria formatadas e a tabela de Itens); nas páginas de fotos, só uma linha de cabeçalho com o título "Relatório fotográfico". A ficha continua na página seguinte se o texto passar.
+- Rodapé de todas as páginas: "Escola · data" e "Página X de Y".
 
-Campos opcionais: contrato, escola/unidade educacional, contratada, lote, portaria, processo SEI, data do relatório, objeto/serviço e responsável/fiscal. **Não incluir medição nem Referência de medição.**
+Campos opcionais: contrato, escola/unidade educacional, contratada, lote, portaria, processo SEI, data (uma só: a da vistoria), objeto/serviço e responsável/fiscal; na ficha, também Modalidade, Término previsto e Situação, se marcados. **Não incluir medição nem Referência de medição.** A descrição geral e as observações da vistoria são o mesmo texto: na ficha sai com formatação básica e sem limite; no modelo simples, sem formatação e com até 300 caracteres. Campo da Base apagado de propósito continua apagado ao atualizar pela Base.
 
-A seleção de uma obra com OS confirmada disponibiliza a **Data da OS (início da obra)** para preenchimento. Exibir essa data no documento quando o modelo tiver o campo correspondente. A data do relatório continua sendo um campo próprio.
+A seleção de uma obra com OS confirmada disponibiliza a **Data da OS (início da obra)** para preenchimento. Exibir essa data no documento quando o modelo tiver o campo correspondente. A data da vistoria é um campo próprio.
 
 Portaria, contrato e escola usam os filtros vinculados da seção 4.6. O formulário preenche os dados associados quando a seleção identifica um único registro válido. Se a mesma escola ou contrato tiver várias obras compatíveis, mostrar as opções para o usuário escolher. Edições manuais ficam no relatório em preparação.
 
@@ -207,7 +210,8 @@ Portaria, contrato e escola usam os filtros vinculados da seção 4.6. O formul�
 - Ordenar por nome natural, data de captura disponível ou arraste. Foto sem data de captura fica identificada, sem inventar a data.
 - Aplicar orientação EXIF de forma consistente. Ajustar horizontal, vertical e quadrada sem distorcer nem cortar.
 - Usar redução de peso em cópias, com perfil de qualidade e amostra visual. Rotação manual disponível.
-- Número automático Foto 01 — descrição, atualizado quando a ordem muda. Descrição e legenda editáveis por foto; permitir aplicação em lote quando fizer sentido.
+- Número automático (Foto 01) só no app, atualizado quando a ordem muda; no PDF e no Excel não sai número nem referência a número. Embaixo de cada foto saem, só se preenchidos: a legenda, o item (nome · local) e a descrição. Descrição e legenda editáveis por foto; permitir aplicação em lote quando fizer sentido.
+- Itens da vistoria (opcionais, nos dois modelos): filtro por item, vínculo em lote, câmera do celular com item ativo, "Salvar"/"Cancelar" ao criar e "Apagar item" com Desfazer. Ordenar por legenda ou item, por formato, por nome ou por data (estável: as ordenações se combinam).
 - Detectar entradas repetidas e arquivos inválidos, sem removê-los silenciosamente da seleção.
 - Definir formatos suportados na implementação; fotos de celular em formato não suportado recebem mensagem por arquivo. Não prometer suporte a todo codec do Windows sem teste.
 

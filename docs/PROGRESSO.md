@@ -1,5 +1,54 @@
 # Progresso
 
+## Relatório fotográfico: modelo "Ficha da obra + fotos", itens e ordenar (27/11/2026)
+
+Implementado o que estava em `PLANO_RELATORIO_FICHA.md`, no PC e no celular.
+
+**Os dois modelos**
+- **Seletor no topo:** "Relatório fotográfico" ou "Ficha da obra + fotos". A tela muda na hora e nada do rascunho se perde.
+- **Ficha (primeira página):** título "Relatório de Vistoria", escola em destaque, dados em 2 colunas com a foto de abertura (3 sem ela), objeto do contrato, "Observações da vistoria" formatadas e a tabela "Itens".
+  - Se o texto passar, a ficha continua na página seguinte com um cabeçalho curto.
+  - As páginas de fotos levam só uma linha de cabeçalho, com "Relatório fotográfico".
+- **Rodapé:** "Escola · data" nos dois modelos.
+
+**Dados**
+- **Data:** uma só, o campo "Data".
+- **Texto único:** a Descrição geral e as Observações são o mesmo texto, num editor com negrito, itálico, letra menor e maior, tópicos, lista numerada e limpar formatação.
+  - No modelo simples o texto sai sem formatação e com o limite de 300 (acima disso, avisa e não gera).
+  - Rascunho antigo abre com a descrição como texto.
+- **Campos extras da ficha:** Modalidade, Término previsto e Situação vêm da Base e entram só se marcados.
+- **Foto de abertura:**
+  - **PC:** interruptor, tipo (placa, fachada ou outra) com legenda automática, e a borracha tira a foto e a legenda sem apagar o arquivo.
+  - **Celular:** tocar numa foto e usar "Usar como foto de abertura"; dá para tirar da ficha ou devolver às fotos.
+- **Campos apagados:** campo da Base apagado de propósito continua apagado ao atualizar ("Continuam apagados por você", com "Trazer de volta").
+- **Objeto:** sai do ESCOPO e é editável. O campo separado de complemento ficou de fora, porque o próprio Objeto já pode ser editado.
+
+**Fotos e itens**
+- **Embaixo de cada foto:** sem número no papel. Saem a legenda, o item em linha própria ("Nome · Local") e a descrição, só o que estiver preenchido. Sem texto nenhum, nada fica reservado.
+- **Itens nos dois modelos:**
+  - filtro por item;
+  - "+ Novo item" com Salvar e Cancelar;
+  - "Apagar item" com Desfazer (as fotos vão para "Sem item", com as legendas);
+  - vincular as marcadas, criando o item ali mesmo se preciso;
+  - caixa do item em cada foto (PC) ou chips na folha da foto (celular);
+  - câmera do celular com item ativo e "Trocar".
+- **Faixa de item (opcional, na ficha):** nome, local e descrição antes das fotos do item. Começa desligada.
+- **Ordenar:** por legenda ou item (escolhendo a ordem dos grupos), deitadas e quadradas primeiro, em pé primeiro, por nome e por data, tudo com Desfazer. As ordenações se combinam.
+
+**PDF e Excel:** ficha, cabeçalho curto, faixas e item saem nos dois. O itálico no PDF é a letra inclinada, porque a Carlito embutida não tem itálico.
+
+**Testes:** 552 passando no Linux, com o estresse ligado (2.000 relatórios aleatórios com ficha e faixas, e 500 fotos de peso). O teste visual do celular não achou nenhum problema. O CI ganhou fotos de tela novas (29 a 29e) da ficha, dos itens e da ordenação.
+
+**Beta tester e CI**
+- **Item de cada foto (PC):** a caixa da tela soltava o item de cada foto quando a lista de itens mudava. Corrigido: as opções são atualizadas no lugar e o valor nulo vindo da tela é ignorado.
+- **Filtro ligado:** arrastar fica desligado no celular, e "Marcar todas" marca só as fotos visíveis.
+- **Câmera do celular:** a etiqueta do item ficava por cima dos botões de formato.
+- **Ordem por grupos:** o texto da lista saía da largura em 360 px.
+
+**Ainda em aberto**
+- A coluna `OBJETO` da planilha de medições traz o objeto integral do contrato?
+- O cronograma dos itens fica ou sai? Ainda não foi implementado.
+
 ## Relatório fotográfico: plano do modelo "Ficha da obra + fotos" (27/11/2026)
 
 Fase de projeto, sem mudança no código. O plano está em `PLANO_RELATORIO_FICHA.md`. Ele foi decidido com o usuário a partir de quatro protótipos feitos fora do repositório, com dados fictícios.
