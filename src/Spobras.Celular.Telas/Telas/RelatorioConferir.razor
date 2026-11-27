@@ -43,6 +43,14 @@
         </div>
     }
     <div class="painel">
+        <h2>Itens</h2>
+        <button class="opcao @(App.Rascunho.Dados.ItemNaFoto ? "on" : "")" @onclick="() => App.Rascunho.Alterar(d => d with { ItemNaFoto = !d.ItemNaFoto })"><span>Nome do item embaixo da legenda<small>Com o local, quando houver</small></span><span class="marca"></span></button>
+        @if (App.Rascunho.ComFicha)
+        {
+            <button class="opcao @(App.Rascunho.Dados.FaixaDeItem ? "on" : "")" style="border-bottom:0" @onclick="() => App.Rascunho.Alterar(d => d with { FaixaDeItem = !d.FaixaDeItem })"><span>Faixa de item na ficha<small>Nome, local e descrição antes das fotos dele. Para juntar as fotos, use Ordenar › Por legenda ou item.</small></span><span class="marca"></span></button>
+        }
+    </div>
+    <div class="painel">
         <h2>Assinaturas</h2>
         <button class="opcao @(App.Rascunho.Dados.Assinaturas ? "on" : "")" style="border-bottom:0" @onclick="TrocarAssinaturas"><span>Espaço para assinaturas no fim<small>Fica sempre na página da última foto, nunca sozinha numa página</small></span><span class="marca"></span></button>
         @if (App.Rascunho.Dados.Assinaturas)
@@ -122,7 +130,8 @@
 
     private string MiniaturaDe(FotoRelatorio f)
     {
-        var r = App.Rascunho.Dados.Fotos.FirstOrDefault(x => App.Rascunho.Caminho(x) == f.Caminho);
+        var r = App.Rascunho.Dados.Fotos.FirstOrDefault(x => App.Rascunho.Caminho(x) == f.Caminho)
+                ?? (App.Rascunho.Dados.Abertura is { } ab && App.Rascunho.Caminho(ab) == f.Caminho ? ab : null);
         return r is null ? "" : App.Rascunho.Miniatura(r) is { Length: > 0 } pronta ? pronta : App.Rascunho.MiniaturaAgora(r);
     }
 

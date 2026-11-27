@@ -20,6 +20,9 @@ public sealed record FotoRascunho(string Arquivo, string Legenda = "", int Rotac
 
     /// <summary>Marca do conteudo (tamanho e trechos do arquivo): avisa quando a mesma foto entra de novo.</summary>
     public string? Impressao { get; init; }
+
+    /// <summary>Id do item da vistoria (vazio = sem item).</summary>
+    public string Item { get; init; } = "";
 }
 
 /// <summary>
@@ -73,13 +76,38 @@ public sealed record DadosRascunho
     public List<FotoRascunho> Fotos { get; init; } = [];
     public DateTimeOffset? Alterado { get; init; }
 
+    // ---- Modelo com ficha, itens e foto de abertura (rascunhos antigos abrem com os padroes) ----
+    public TipoRelatorio Tipo { get; init; }
+
+    /// <summary>O texto unico (descricao geral e observacoes) em HTML restrito; <see cref="Descricao"/> e ele sem formatacao.</summary>
+    public string Observacoes { get; init; } = "";
+    public List<ItemDoRascunho> Itens { get; init; } = [];
+    public bool ItemNaFoto { get; init; } = true;
+    public bool FaixaDeItem { get; init; }
+
+    /// <summary>Item ativo na camera: as fotos tiradas entram nele ate trocar.</summary>
+    public string ItemDaCamera { get; init; } = "";
+    public FotoRascunho? Abertura { get; init; }
+    public bool IncluirAbertura { get; init; }
+    public string TipoAbertura { get; init; } = "placa";
+    public string LegendaAbertura { get; init; } = "";
+    public string Modalidade { get; init; } = "";
+    public string TerminoPrevisto { get; init; } = "";
+    public string Situacao { get; init; } = "";
+    public bool IncluirModalidade { get; init; }
+    public bool IncluirTermino { get; init; }
+    public bool IncluirSituacao { get; init; }
+
+    /// <summary>Campos da Base apagados de proposito: continuam apagados ao atualizar da Base.</summary>
+    public List<string> CamposApagados { get; init; } = [];
+
     /// <summary>Removidas ha pouco, na ordem em que sairam. So sao apagadas de vez quando o tempo do Desfazer acaba.</summary>
     public List<FotoRemovida> Removidas { get; init; } = [];
 }
 
 public sealed record RelatorioPronto(string Nome, IReadOnlyList<Salvo> Arquivos, int Paginas, int Fotos, string Onde, IReadOnlyList<string> Locais);
 
-public sealed class RascunhoRelatorio
+public sealed partial class RascunhoRelatorio
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private readonly string _pasta;
@@ -212,6 +240,16 @@ public sealed class RascunhoRelatorio
             AssinaturaFiscal = d.AssinaturaFiscal ?? "", AssinaturaContratada = d.AssinaturaContratada ?? "",
             Fotos = fotos,
             Removidas = removidas,
+            Tipo = Enum.IsDefined(d.Tipo) ? d.Tipo : TipoRelatorio.Fotografico,
+            // Rascunho antigo so tinha a descricao (texto simples): vira o texto unico.
+            Observacoes = (d.Observacoes ?? "").Length > 0 ? TextoRico.Normalizar(d.Observacoes) : TextoRico.DeTextoSimples(d.Descricao),
+            Itens = [.. (d.Itens ?? []).Where(i => i is not null && !string.IsNullOrWhiteSpace(i.Id)).Select(i => i with { Nome = i.Nome ?? "", Local = i.Local ?? "", Inicio = i.Inicio ?? "", Fim = i.Fim ?? "", Descricao = i.Descricao ?? "" })],
+            ItemDaCamera = d.ItemDaCamera ?? "",
+            Abertura = d.Abertura is { } ab && !string.IsNullOrWhiteSpace(ab.Arquivo) && ab.Arquivo == Path.GetFileName(ab.Arquivo) && File.Exists(Caminho(ab)) && !vistas.Contains(ab.Arquivo) ? ab with { Legenda = "", Descricao = "" } : null,
+            TipoAbertura = d.TipoAbertura is "placa" or "fachada" or "outra" ? d.TipoAbertura : "placa",
+            LegendaAbertura = d.LegendaAbertura ?? "",
+            Modalidade = d.Modalidade ?? "", TerminoPrevisto = d.TerminoPrevisto ?? "", Situacao = d.Situacao ?? "",
+            CamposApagados = [.. (d.CamposApagados ?? []).Where(c => !string.IsNullOrWhiteSpace(c))],
         };
     }
 
@@ -229,7 +267,9 @@ public sealed class RascunhoRelatorio
     {
         lock (_gravando)
         {
-            Dados = mudar(Dados) with { Alterado = _agora() };
+            var antes = Dados;
+            var depois = mudar(Dados) with { Alterado = _agora() };
+            Dados = _daBase ? depois : LembrarApagados(antes, depois);
             Gravar();
         }
 
@@ -276,7 +316,9 @@ public sealed class RascunhoRelatorio
                 }
             }
 
-            return d with { Fotos = [.. d.Fotos, foto] };
+            // Item ativo na camera: a foto ja entra nele.
+            string item = d.Itens.Any(i => i.Id == d.ItemDaCamera) ? d.ItemDaCamera : "";
+            return d with { Fotos = [.. d.Fotos, foto with { Item = item }] };
         });
         PedirMiniatura(foto);
         return foto;
@@ -536,6 +578,9 @@ public sealed class RascunhoRelatorio
 
     public OpcoesRelatorio Opcoes() => new()
     {
+        Tipo = Dados.Tipo,
+        ItemNaFoto = Dados.ItemNaFoto,
+        FaixaDeItem = Dados.FaixaDeItem,
         FotosPorPagina = Dados.FotosPorPagina,
         Modo = Dados.Modo,
         Assinaturas = Dados.Assinaturas,
@@ -822,6 +867,10 @@ public sealed class RascunhoRelatorio
     private void Conciliar()
     {
         var usadas = Dados.Fotos.Select(f => f.Arquivo).Concat(Dados.Removidas.Select(r => r.Foto.Arquivo)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (Dados.Abertura is { } abertura)
+        {
+            usadas.Add(abertura.Arquivo); // a foto de abertura nao volta para a lista nem e apagada
+        }
         var adotadas = new List<FotoRascunho>();
         foreach (var f in Directory.GetFiles(PastaDasFotos).Where(f => !usadas.Contains(Path.GetFileName(f))).Order(StringComparer.Ordinal))
         {
@@ -1143,12 +1192,24 @@ public sealed class RascunhoRelatorio
     /// <summary>
     /// Atualiza os campos da obra e devolve o que mudou. Data do relatorio, fiscal, descricao e fotos sao preservados.
     /// </summary>
-    public IReadOnlyList<string> AplicarObra(ObraLida obra)
+    public IReadOnlyList<string> AplicarObra(ObraLida obra, bool manterApagados = false)
     {
         var mudou = new List<string>();
+        var mantidos = new List<string>();
+        HashSet<string> apagados = [];
         string Trocar(string rotulo, string atual, string? novo)
         {
             novo ??= "";
+            if (apagados.Contains(rotulo) && atual.Trim().Length == 0)
+            {
+                if (novo.Trim().Length > 0)
+                {
+                    mantidos.Add(rotulo); // apagado de proposito: continua apagado
+                }
+
+                return atual;
+            }
+
             if (!string.Equals(atual.Trim(), novo.Trim(), StringComparison.Ordinal))
             {
                 mudou.Add(rotulo);
@@ -1158,17 +1219,35 @@ public sealed class RascunhoRelatorio
         }
 
         // Dentro da mudanca: fotos que chegam ao mesmo tempo nao sao apagadas por uma copia antiga do rascunho.
-        Alterar(d => d with
+        _daBase = true;
+        try
         {
-            Unidade = Trocar("Unidade", d.Unidade, obra.Empreendimento),
-            Contrato = Trocar("Contrato", d.Contrato, obra.Contrato),
-            Lote = Trocar("Lote", d.Lote, obra.Lote),
-            Portaria = Trocar("Portaria", d.Portaria, obra.Portaria),
-            Contratada = Trocar("Contratada", d.Contratada, obra.Contratada),
-            DataOs = Trocar("Data da OS", d.DataOs, Formato.Data(obra.DataOs)),
-            Objeto = Trocar("Objeto", d.Objeto, obra.Escopo),
-            ProcessoSei = Trocar("Processo SEI", d.ProcessoSei, obra.ProcessoSei),
-        });
+            Alterar(d =>
+            {
+                apagados = manterApagados ? [.. d.CamposApagados] : [];
+                return d with
+                {
+                    Unidade = Trocar("Unidade", d.Unidade, obra.Empreendimento),
+                    Contrato = Trocar("Contrato", d.Contrato, obra.Contrato),
+                    Lote = Trocar("Lote", d.Lote, obra.Lote),
+                    Portaria = Trocar("Portaria", d.Portaria, obra.Portaria),
+                    Contratada = Trocar("Contratada", d.Contratada, obra.Contratada),
+                    DataOs = Trocar("Data da OS", d.DataOs, Formato.Data(obra.DataOs)),
+                    Objeto = Trocar("Objeto", d.Objeto, obra.Escopo),
+                    ProcessoSei = Trocar("Processo SEI", d.ProcessoSei, obra.ProcessoSei),
+                    Modalidade = Trocar("Modalidade", d.Modalidade, obra.Modalidade),
+                    TerminoPrevisto = Trocar("Término previsto", d.TerminoPrevisto, Formato.Data(obra.Termino)),
+                    Situacao = Trocar("Situação", d.Situacao, obra.StatusContrato ?? obra.Situacao),
+                    CamposApagados = manterApagados ? d.CamposApagados : [],
+                };
+            });
+        }
+        finally
+        {
+            _daBase = false;
+        }
+
+        ApagadosMantidos = mantidos;
         return mudou;
     }
 
@@ -1184,9 +1263,17 @@ public sealed class RascunhoRelatorio
         ProcessoSei = Dados.ProcessoSei.Trim(),
         Objeto = Dados.Objeto.Trim(),
         Responsavel = Dados.Fiscal.Trim(),
-        Descricao = Dados.Descricao.Trim(),
+        // O texto unico; quem mudou so a descricao (texto simples) continua valendo.
+        Descricao = Dados.Observacoes.Length > 0 ? TextoRico.Plano(Dados.Observacoes) : Dados.Descricao.Trim(),
         Data = Formato.LerData(Dados.Data).Data,
         DataOs = Formato.LerData(Dados.DataOs).Data,
+        Observacoes = Dados.Observacoes.Length > 0 ? Dados.Observacoes : TextoRico.DeTextoSimples(Dados.Descricao),
+        Modalidade = Dados.IncluirModalidade ? Dados.Modalidade.Trim() : "",
+        TerminoPrevisto = Dados.IncluirTermino ? Dados.TerminoPrevisto.Trim() : "",
+        Situacao = Dados.IncluirSituacao ? Dados.Situacao.Trim() : "",
+        Abertura = FotoDeAbertura(),
+        LegendaDaAbertura = Dados.LegendaAbertura.Trim(),
+        Itens = [.. ItensDoRelatorio().Values],
     };
 
     /// <summary>Datas digitadas que nao sao data (o relatorio nao e gerado ate corrigir).</summary>
@@ -1195,7 +1282,7 @@ public sealed class RascunhoRelatorio
         var lista = new List<string>();
         if (Formato.LerData(Dados.Data).Invalida)
         {
-            lista.Add("A data do relatório não é uma data válida (use dd/mm/aaaa).");
+            lista.Add("A data não é uma data válida (use dd/mm/aaaa).");
         }
 
         if (Formato.LerData(Dados.DataOs).Invalida)
@@ -1213,6 +1300,7 @@ public sealed class RascunhoRelatorio
 
     public PlanoRelatorio Plano()
     {
+        var itens = ItensDoRelatorio();
         var fotos = Dados.Fotos.Select(f =>
         {
             string c = Caminho(f);
@@ -1223,7 +1311,7 @@ public sealed class RascunhoRelatorio
                 (l, a) = (a, l);
             }
 
-            return new FotoRelatorio(c, l, a) { Legenda = f.Legenda.Trim(), Descricao = f.Descricao.Trim(), Rotacao = f.Rotacao };
+            return new FotoRelatorio(c, l, a) { Legenda = f.Legenda.Trim(), Descricao = f.Descricao.Trim(), Rotacao = f.Rotacao, Item = itens.GetValueOrDefault(f.Item) };
         }).ToList();
         return PaginadorRelatorio.Paginar(fotos, Opcoes(), Cabecalho());
     }

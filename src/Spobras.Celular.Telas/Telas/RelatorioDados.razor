@@ -5,6 +5,14 @@
 <Barra Titulo="Relatório fotográfico" Sub="Rascunho salvo sozinho" Voltar="" />
 <div class="conteudo">
     <Etapas Atual="0" />
+    <div class="seletor-modelo" role="radiogroup" aria-label="Modelo do relatório">
+        <button class="modo @(App.Rascunho.ComFicha ? "" : "on")" role="radio" aria-checked="@(App.Rascunho.ComFicha ? "false" : "true")" @onclick="() => TrocarTipo(Spobras.Core.Relatorio.TipoRelatorio.Fotografico)">Relatório fotográfico</button>
+        <button class="modo @(App.Rascunho.ComFicha ? "on" : "")" role="radio" aria-checked="@(App.Rascunho.ComFicha ? "true" : "false")" @onclick="() => TrocarTipo(Spobras.Core.Relatorio.TipoRelatorio.Ficha)">Ficha da obra + fotos</button>
+    </div>
+    @if (App.Rascunho.ApagadosMantidos.Count > 0)
+    {
+        <Aviso Tipo="atencao"><span>Continuam apagados por você: <b>@string.Join(", ", App.Rascunho.ApagadosMantidos)</b>.</span> <button class="link" @onclick="TrazerApagados">Trazer de volta</button></Aviso>
+    }
     @if (_mensagem is not null)
     {
         <Aviso Tipo="@_tipo">@_mensagem</Aviso>
@@ -44,12 +52,57 @@
     <CampoTexto PermiteApagar="true" Rotulo="Portaria" Valor="@D.Portaria" AoMudar="v => Mudar(d => d with { Portaria = v })" />
     <CampoTexto PermiteApagar="true" Rotulo="Contratada" Valor="@D.Contratada" AoMudar="v => Mudar(d => d with { Contratada = v })" />
     <div class="linha-btns">
-        <CampoTexto PermiteApagar="true" Rotulo="Data do relatório" Valor="@D.Data" Data="true" Dica="dd/mm/aaaa" Estilo="flex:1;min-width:0" AoMudar="v => Mudar(d => d with { Data = v })" />
+        <CampoTexto PermiteApagar="true" Rotulo="Data" Valor="@D.Data" Data="true" Dica="dd/mm/aaaa" Estilo="flex:1;min-width:0" AoMudar="v => Mudar(d => d with { Data = v })" />
         <CampoTexto PermiteApagar="true" Rotulo="Fiscal" Valor="@D.Fiscal" Dica="Opcional" Estilo="flex:1;min-width:0" AoMudar="v => Mudar(d => d with { Fiscal = v })" />
     </div>
     <CampoTexto PermiteApagar="true" Rotulo="Processo SEI" Valor="@D.ProcessoSei" Dica="Opcional" AoMudar="v => Mudar(d => d with { ProcessoSei = v })" />
     <CampoTexto PermiteApagar="true" Rotulo="Objeto" Valor="@D.Objeto" Linhas="2" AoMudar="v => Mudar(d => d with { Objeto = v })" />
-    <CampoTexto PermiteApagar="true" Rotulo="Descrição geral" Valor="@D.Descricao" Linhas="3" Maximo="Spobras.Core.Relatorio.OpcoesRelatorio.MaximoDaDescricaoGeral" Dica="Um resumo da visita ou do serviço" AoMudar="v => Mudar(d => d with { Descricao = v })" />
+    @if (App.Rascunho.ComFicha)
+    {
+        <div class="painel">
+            <h2>Campos extras da ficha</h2>
+            <p class="mini" style="margin:0 0 8px">Vêm da base e só entram na ficha se marcados.</p>
+            <CampoTexto PermiteApagar="true" Rotulo="Modalidade" Valor="@D.Modalidade" AoMudar="v => Mudar(d => d with { Modalidade = v })" />
+            <label class="opcao opcao-filtro"><span>Incluir a modalidade na ficha</span><input type="checkbox" checked="@D.IncluirModalidade" @onchange="e => Mudar(d => d with { IncluirModalidade = e.Value is true })" /></label>
+            <CampoTexto PermiteApagar="true" Rotulo="Término previsto" Valor="@D.TerminoPrevisto" AoMudar="v => Mudar(d => d with { TerminoPrevisto = v })" />
+            <label class="opcao opcao-filtro"><span>Incluir o término previsto na ficha</span><input type="checkbox" checked="@D.IncluirTermino" @onchange="e => Mudar(d => d with { IncluirTermino = e.Value is true })" /></label>
+            <CampoTexto PermiteApagar="true" Rotulo="Situação" Valor="@D.Situacao" AoMudar="v => Mudar(d => d with { Situacao = v })" />
+            <label class="opcao opcao-filtro" style="border-bottom:0"><span>Incluir a situação na ficha</span><input type="checkbox" checked="@D.IncluirSituacao" @onchange="e => Mudar(d => d with { IncluirSituacao = e.Value is true })" /></label>
+        </div>
+        <div class="painel">
+            <h2>Foto de abertura</h2>
+            @if (D.Abertura is { } abertura)
+            {
+                <label class="opcao opcao-filtro"><span>Incluir foto de abertura na ficha<small>Placa da obra ou fachada da escola</small></span><input type="checkbox" checked="@D.IncluirAbertura" @onchange="e => App.Rascunho.LigarAbertura(e.Value is true)" /></label>
+                @if (D.IncluirAbertura)
+                {
+                    <div class="abertura-ficha" style="margin-top:10px">
+                        <img src="@App.Rascunho.Miniatura(abertura)" alt="Foto de abertura" />
+                        <div>
+                            <div class="chips" style="margin:0 0 6px;padding:0" role="radiogroup" aria-label="Tipo da foto de abertura">
+                                @foreach (var opcao in TiposDeAbertura)
+                                {
+                                    string t = opcao.Chave, nome = opcao.Nome;
+                                    <button class="chip @(D.TipoAbertura == t ? "on" : "")" role="radio" aria-checked="@(D.TipoAbertura == t ? "true" : "false")" @onclick="() => App.Rascunho.TrocarTipoAbertura(t)">@nome</button>
+                                }
+                            </div>
+                            <button class="link" style="color:var(--vermelho)" @onclick="App.Rascunho.TirarAbertura">Tirar da ficha (a foto fica guardada)</button>
+                        </div>
+                    </div>
+                    <CampoTexto @key="D.TipoAbertura" PermiteApagar="true" Rotulo="Legenda da foto de abertura" Valor="@D.LegendaAbertura" Maximo="100" AoMudar="v => Mudar(d => d with { LegendaAbertura = v })" />
+                }
+                <button class="link" @onclick="App.Rascunho.DevolverAbertura">Devolver esta foto para a lista de fotos</button>
+            }
+            else
+            {
+                <p class="mini" style="margin:0">Na tela das fotos, toque na foto da placa (ou da fachada) e use “Usar como foto de abertura”.</p>
+            }
+        </div>
+    }
+    <EditorRico Rotulo="@(App.Rascunho.ComFicha ? "Observações da vistoria" : "Descrição geral")" Valor="@D.Observacoes" Dica="Um resumo da visita ou do serviço"
+                Alerta="@(!App.Rascunho.ComFicha && App.Rascunho.CaracteresDaDescricao > Spobras.Core.Relatorio.OpcoesRelatorio.MaximoDaDescricaoGeral)"
+                Ajuda="@(App.Rascunho.ComFicha ? "Sem limite: se passar da primeira página, continua na seguinte." : $"{App.Rascunho.CaracteresDaDescricao} de {Spobras.Core.Relatorio.OpcoesRelatorio.MaximoDaDescricaoGeral} caracteres; no relatório simples sai sem formatação.")"
+                AoMudar="App.Rascunho.DefinirTexto" />
     <button class="btn linha" style="margin-bottom:10px" @onclick="Atualizar" disabled="@(!App.Base.TemDados)">Atualizar dados pela base</button>
     <a class="btn primario" href="relatorio/fotos">Continuar para as fotos</a>
     @if (!App.Rascunho.Vazio)
@@ -213,8 +266,31 @@
         Aplicar(o);
     }
 
+    private ObraLida? _obra;
+
+    private sealed record TipoDeAbertura(string Chave, string Nome);
+
+    private static readonly TipoDeAbertura[] TiposDeAbertura = [new("placa", "Placa"), new("fachada", "Fachada"), new("outra", "Outra")];
+
+    private void TrocarTipo(Spobras.Core.Relatorio.TipoRelatorio tipo)
+    {
+        if (tipo == D.Tipo) return;
+        App.Rascunho.TrocarTipo(tipo);
+        Informar("ok", tipo == Spobras.Core.Relatorio.TipoRelatorio.Ficha
+            ? "Modelo “Ficha da obra + fotos”: a descrição geral virou as observações e apareceram os campos da ficha. Nada foi perdido."
+            : "Modelo “Relatório fotográfico”: as observações viraram a descrição geral, sem formatação. Os campos da ficha ficam guardados.");
+    }
+
+    private void TrazerApagados()
+    {
+        if (_obra is null) return;
+        var mudou = App.Rascunho.AplicarObra(_obra);
+        Informar("info", mudou.Count == 0 ? "A base não tem valor para esses campos." : $"Voltaram da base: {string.Join(", ", mudou)}.");
+    }
+
     private void Aplicar(ObraLida o)
     {
+        _obra = o;
         App.Rascunho.AplicarObra(o);
         Informar("info", $"Dados de {o.Empreendimento} ({o.Contrato}) trazidos da base. Campo em branco não aparece no relatório.");
     }
@@ -232,8 +308,10 @@
             return;
         }
 
-        var mudou = App.Rascunho.AplicarObra(obra);
-        Informar(mudou.Count == 0 ? "ok" : "info", mudou.Count == 0 ? "Os dados já estavam iguais aos da base." : $"Atualizado pela base: {string.Join(", ", mudou)}.");
+        _obra = obra;
+        var mudou = App.Rascunho.AplicarObra(obra, manterApagados: true);
+        string apagados = App.Rascunho.ApagadosMantidos.Count > 0 ? $" Continuam apagados por você: {string.Join(", ", App.Rascunho.ApagadosMantidos)}." : "";
+        Informar(mudou.Count == 0 ? "ok" : "info", (mudou.Count == 0 ? "Os dados já estavam iguais aos da base." : $"Atualizado pela base: {string.Join(", ", mudou)}.") + apagados);
     }
 
     private async Task Recomecar()

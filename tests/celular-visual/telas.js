@@ -209,7 +209,7 @@ async function texto(page, seletor, contem) {
     if (await page.locator('a.obra', { hasText: 'Zeta' }).count() > 0) problemas.push('obra sob gestao da SIURB aparece na lista');
 
     await ir(page, urlPronto, 'relatorio'); await foto(page, '10-rel-dados', w, h, salvar);
-    for (const rotulo of ['Unidade educacional', 'Contrato', 'Data do relatório', 'Processo SEI', 'Data da OS', 'Objeto', 'Descrição geral']) {
+    for (const rotulo of ['Unidade educacional', 'Contrato', 'Data', 'Processo SEI', 'Data da OS', 'Objeto', 'Descrição geral']) {
       if (await page.getByLabel(rotulo, { exact: true }).count() !== 1)
         problemas.push(`${w}x${h} rotulo do relatorio incorreto: ${rotulo}`);
     }
@@ -230,9 +230,14 @@ async function texto(page, seletor, contem) {
     await apagarLote.waitFor({ state: 'detached' });
     if (await lote.inputValue() !== '') problemas.push('a borracha nao apagou o lote');
     await foto(page, '11b-rel-lote-apagado', w, h, salvar);
+    // apagado de proposito: atualizar pela base mantem apagado; "Trazer de volta" busca de novo
     await page.getByRole('button', { name: 'Atualizar dados pela base' }).click();
+    await page.locator('.aviso', { hasText: 'Continuam apagados por você' }).first().waitFor();
+    if (await lote.inputValue() !== '') problemas.push('atualizar dados trouxe de volta o lote apagado de proposito');
+    await foto(page, '11c-rel-apagado-mantido', w, h, salvar);
+    await page.getByRole('button', { name: 'Trazer de volta', exact: true }).click();
     await apagarLote.waitFor();
-    if (await lote.inputValue() !== 'LOTE 216') problemas.push('atualizar dados nao restaurou o lote');
+    if (await lote.inputValue() !== 'LOTE 216') problemas.push('trazer de volta nao restaurou o lote');
     await ir(page, urlPronto, 'relatorio/fotos');
     // miniaturas sao feitas em segundo plano: a tela abre na hora e elas aparecem em seguida
     await page.waitForFunction(() => { const b = [...document.querySelectorAll('button[data-foto]')]; return b.length > 0 && b.every(x => x.querySelector('img')); }, null, { timeout: 15000 });
@@ -316,7 +321,7 @@ async function texto(page, seletor, contem) {
     if (JSON.stringify(await ordem()) !== JSON.stringify(ordemAntes)) problemas.push(`${w}x${h} desfazer nao voltou a ordem de antes`);
     await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
     await page.getByRole('button', { name: 'Ordenar ▾', exact: true }).click();
-    await page.getByRole('button', { name: 'Deitadas primeiro, em pé no fim', exact: true }).click();
+    await page.getByRole('button', { name: 'Deitadas e quadradas primeiro', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('.desfazer') || [...document.querySelectorAll('.aviso')].some(a => a.textContent.includes('deitadas primeiro')), null, { timeout: 5000 })
       .catch(() => problemas.push(`${w}x${h} deitadas primeiro nao respondeu`));
     if (await page.locator('.desfazer').count() > 0) {
@@ -410,6 +415,72 @@ async function texto(page, seletor, contem) {
     await page.getByLabel('Nome sob “Fiscalização SPOBRAS” (opcional)').blur(); await page.waitForTimeout(400);
     await foto(page, '16c-rel-conferir-assinaturas', w, h, salvar);
     await page.getByRole('button', { name: /Espaço para assinaturas no fim/ }).click(); await page.waitForTimeout(300);
+    // ---- Modelo com ficha, itens e ordenar (27/11/2026) ----
+    await ir(page, urlPronto, 'relatorio');
+    await page.getByRole('radio', { name: 'Ficha da obra + fotos', exact: true }).click();
+    await page.getByText('Campos extras da ficha', { exact: true }).waitFor();
+    const obs = page.getByLabel('Observações da vistoria', { exact: true });
+    if (await obs.count() !== 1) problemas.push(`${w}x${h} ficha sem o editor das observações`);
+    await obs.fill('');
+    await obs.click();
+    await page.keyboard.type(`Vistoria com o encarregado (${w}).`);
+    // Limpar formatação tira o negrito que ficou da rodada anterior; depois o negrito vale para o trecho todo.
+    await page.keyboard.press('Control+A');
+    await page.locator('.barra-editor button[aria-label="Limpar formatação"]').click();
+    await page.keyboard.press('Control+A');
+    await page.locator('.barra-editor button[aria-label="Negrito"]').click();
+    await page.waitForTimeout(700);
+    if (await page.locator('.texto-editor b').count() === 0) problemas.push(`${w}x${h} o negrito do editor nao aplicou`);
+    await foto(page, '18-rel-ficha-dados', w, h, salvar);
+    await ir(page, urlPronto, 'relatorio/fotos');
+    await page.getByRole('button', { name: 'Itens', exact: true }).click();
+    await page.getByRole('button', { name: '+ Novo item', exact: true }).waitFor();
+    const itensAntes = await page.locator('.folha .grupo-ordem').count();
+    await page.getByRole('button', { name: '+ Novo item', exact: true }).click();
+    await page.getByLabel('Nome do item', { exact: true }).fill('Rascunho que sai');
+    await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await page.getByRole('button', { name: '+ Novo item', exact: true }).waitFor();
+    if (await page.locator('.folha .grupo-ordem').count() !== itensAntes) problemas.push(`${w}x${h} cancelar o item novo deixou o item na lista`);
+    await page.getByRole('button', { name: '+ Novo item', exact: true }).click();
+    await page.getByLabel('Nome do item', { exact: true }).fill(`Cobertura metálica ${w}`);
+    await page.getByLabel('Local (opcional)', { exact: true }).fill('Bloco B');
+    await page.waitForTimeout(300);
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await page.getByRole('button', { name: 'Apagar item', exact: true }).waitFor();
+    await foto(page, '18b-rel-item-salvo', w, h, salvar);
+    await page.locator('.veu').last().click({ position: { x: 10, y: 10 } });
+    await page.getByRole('radio', { name: /^Todas/ }).click();
+    await page.getByRole('button', { name: 'Selecionar', exact: true }).click();
+    const marcar = page.locator('button[data-foto]');
+    const comItemAntes = await page.locator('.foto .item-foto').count();
+    await marcar.nth(0).click(); await marcar.nth(2).click();
+    await page.getByRole('button', { name: 'Vincular as 2 marcadas a um item', exact: true }).click();
+    await page.locator('.folha .opcao', { hasText: `Cobertura metálica ${w}` }).click();
+    await page.waitForTimeout(400);
+    if (await page.locator('.foto .item-foto', { hasText: `Cobertura metálica ${w}` }).count() !== 2) problemas.push(`${w}x${h} vincular nao marcou o item nas 2 fotos`);
+    await foto(page, '18c-rel-vinculadas', w, h, salvar);
+    await page.locator('.desfazer button').click();
+    await page.waitForTimeout(300);
+    if (await page.locator('.foto .item-foto').count() !== comItemAntes || await page.locator('.foto .item-foto', { hasText: `Cobertura metálica ${w}` }).count() !== 0) problemas.push(`${w}x${h} desfazer o vinculo nao funcionou`);
+    await page.getByRole('button', { name: 'Selecionar', exact: true }).click();
+    await marcar.nth(0).click(); await marcar.nth(2).click();
+    await page.getByRole('button', { name: 'Vincular as 2 marcadas a um item', exact: true }).click();
+    await page.locator('.folha .opcao', { hasText: `Cobertura metálica ${w}` }).click();
+    await page.waitForTimeout(300);
+    await page.getByRole('button', { name: 'Ordenar ▾', exact: true }).click();
+    await page.getByRole('button', { name: /Por legenda ou item/ }).click();
+    await page.locator('.grupo-ordem').first().waitFor();
+    await foto(page, '18d-rel-ordem-grupos', w, h, salvar);
+    await page.getByRole('button', { name: 'Aplicar', exact: true }).click();
+    await page.waitForTimeout(300);
+    await ir(page, urlPronto, 'relatorio/conferir'); await page.waitForTimeout(800);
+    if (!(await page.locator('.previa-pagina svg').first().textContent()).includes('Relatório de Vistoria')) problemas.push(`${w}x${h} a previa da ficha nao mostra o titulo`);
+    await foto(page, '18e-rel-ficha-conferir', w, h, salvar);
+    await ir(page, urlPronto, 'relatorio');
+    await page.getByRole('radio', { name: 'Relatório fotográfico', exact: true }).click();
+    await page.waitForTimeout(400);
+    await ir(page, urlPronto, 'relatorio/conferir'); await page.waitForTimeout(600);
+
     // dois toques rapidos em Gerar: um relatorio so, sem erro
     await page.evaluate(() => { const b = [...document.querySelectorAll('.btn.primario')].find(x => x.textContent.includes('Gerar relatório')); b.click(); b.click(); });
     await page.waitForSelector('text=Pronto!', { timeout: 60000 }).catch(() => problemas.push(`${w}x${h} dois toques em Gerar: nao chegou ao Pronto`));

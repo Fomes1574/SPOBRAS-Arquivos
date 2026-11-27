@@ -1,0 +1,94 @@
+@* Editor do texto do relatorio com formatacao basica. A barra tem botoes de 44 px e quebra em duas linhas em tela estreita. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+<div class="campo editor-rico">
+    <label id="@_id">@Rotulo</label>
+    <div class="barra-editor" role="toolbar" aria-label="Formatação do texto">
+        <button type="button" @onpointerdown:preventDefault @onclick='() => Formatar("negrito")' aria-label="Negrito"><b>N</b></button>
+        <button type="button" @onpointerdown:preventDefault @onclick='() => Formatar("italico")' aria-label="Itálico"><i style="font-family:Georgia,serif">I</i></button>
+        <button type="button" @onpointerdown:preventDefault @onclick='() => Formatar("menor")' aria-label="Letra um pouco menor">A−</button>
+        <button type="button" @onpointerdown:preventDefault @onclick='() => Formatar("maior")' aria-label="Letra um pouco maior"><span style="font-size:18px">A+</span></button>
+        <button type="button" @onpointerdown:preventDefault @onclick='() => Formatar("topicos")' aria-label="Tópicos">• Tópicos</button>
+        <button type="button" @onpointerdown:preventDefault @onclick='() => Formatar("numerada")' aria-label="Lista numerada">1. Lista</button>
+        <button type="button" @onpointerdown:preventDefault @onclick='() => Formatar("limpar")' aria-label="Limpar formatação">Limpar</button>
+    </div>
+    <div class="texto-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="@_id" spellcheck="true" lang="pt-BR"
+         data-dica="@Dica" @ref="_editor"></div>
+    @if (Ajuda is not null)
+    {
+        <div class="ajuda-campo @(Alerta ? "alerta" : "")">@Ajuda</div>
+    }
+</div>
+
+@code {
+    private readonly string _id = "e" + Guid.NewGuid().ToString("N")[..8];
+    private ElementReference _editor;
+    private IJSObjectReference? _modulo;
+    private DotNetObjectReference<EditorRico>? _referencia;
+    private string _ultimo = "";
+
+    [Parameter, EditorRequired] public string Rotulo { get; set; } = "";
+
+    /// <summary>O texto em HTML restrito (o mesmo do rascunho).</summary>
+    [Parameter] public string Valor { get; set; } = "";
+    [Parameter] public string? Dica { get; set; }
+    [Parameter] public string? Ajuda { get; set; }
+    [Parameter] public bool Alerta { get; set; }
+    [Parameter] public EventCallback<string> AoMudar { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool primeira)
+    {
+        try
+        {
+            if (primeira)
+            {
+                _modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Spobras.Celular.Telas/editor.js");
+                _referencia = DotNetObjectReference.Create(this);
+                _ultimo = Valor;
+                await _modulo.InvokeVoidAsync("ligar", _editor, _referencia, Valor);
+            }
+            else if (_modulo is not null && Valor != _ultimo)
+            {
+                // Mudou fora do editor (relatorio novo, rascunho recuperado).
+                _ultimo = Valor;
+                await _modulo.InvokeVoidAsync("definir", _editor, Valor);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    [JSInvokable]
+    public async Task Mudou(string html)
+    {
+        string limpo = Spobras.Core.Relatorio.TextoRico.Normalizar(html);
+        _ultimo = limpo;
+        await AoMudar.InvokeAsync(limpo);
+    }
+
+    private async Task Formatar(string acao)
+    {
+        if (_modulo is not null)
+        {
+            await _modulo.InvokeVoidAsync("formatar", _editor, acao);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_modulo is not null)
+            {
+                await _modulo.InvokeVoidAsync("desligar", _editor);
+                await _modulo.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+
+        _referencia?.Dispose();
+    }
+}

@@ -18,6 +18,13 @@
             <button class="bt-cam @(App.Config.FormatoFoto == f ? "on" : "")" role="radio" aria-checked="@(App.Config.FormatoFoto == f ? "true" : "false")" @onclick="() => Formato_(f)">@NomeFormato(f)</button>
         }
     </div>
+    @if (App.Rascunho.Dados.Itens.Count > 0)
+    {
+        var ativo = App.Rascunho.Item(App.Rascunho.Dados.ItemDaCamera);
+        <button class="item-camera" @onclick="() => _trocarItem = true" aria-label="@($"Item ativo: {ativo?.Nome ?? "sem item"}. Trocar")">
+            <b>@(ativo is null ? "Sem item" : "Item: " + ativo.Nome)</b><span>Trocar</span>
+        </button>
+    }
     <div class="visor" @ref="_visor">
         <div class="moldura" style="@Moldura">
             <video @ref="_video" autoplay playsinline muted></video>
@@ -52,6 +59,17 @@
     }
 </div>
 
+<Folha Aberta="_trocarItem" Titulo="As próximas fotos entram em" AoFechar="() => _trocarItem = false">
+    @foreach (var item in App.Rascunho.Dados.Itens)
+    {
+        var este = item;
+        <button class="opcao @(App.Rascunho.Dados.ItemDaCamera == este.Id ? "on" : "")" @onclick="() => TrocarItem(este.Id)"><span>@este.Nome<small>@Formato.Plural(App.Rascunho.QuantasDoItem(este.Id), "foto", "fotos")</small></span><span class="marca"></span></button>
+    }
+    <button class="opcao @(App.Rascunho.Item(App.Rascunho.Dados.ItemDaCamera) is null ? "on" : "")" @onclick='() => TrocarItem("")'><span>Sem item</span><span class="marca"></span></button>
+    <CampoTexto @key="_rodadaItem" Rotulo="Item novo" Valor="@_itemNovo" Dica="Ex.: Pintura externa" AoDigitar="v => _itemNovo = v" AoMudar="v => _itemNovo = v" />
+    <button class="btn primario" disabled="@(_itemNovo.Trim().Length == 0)" @onclick="CriarItem">Criar e usar</button>
+</Folha>
+
 <Folha Aberta="_opcoes" Titulo="Configurações da câmera" AoFechar="() => _opcoes = false">
     <b style="font-size:16px;display:block;margin-bottom:8px">Proporção da foto</b>
     @foreach (var f in Enum.GetValues<FormatoFoto>())
@@ -78,6 +96,28 @@
 
 @code {
     private ElementReference _video, _visor, _disparo, _miniatura, _segure, _contador;
+
+    // Item ativo: as fotos tiradas entram nele ate trocar.
+    private bool _trocarItem;
+    private string _itemNovo = "";
+    private int _rodadaItem;
+
+    private void TrocarItem(string id)
+    {
+        App.Rascunho.UsarItemNaCamera(id);
+        _trocarItem = false;
+    }
+
+    private void CriarItem()
+    {
+        if (App.Rascunho.CriarItem(_itemNovo) is { } id)
+        {
+            App.Rascunho.UsarItemNaCamera(id);
+            _itemNovo = "";
+            _rodadaItem++;
+            _trocarItem = false;
+        }
+    }
     private IJSObjectReference? _modulo;
 
     /// <summary>Fotos ja no rascunho mais as que ainda estao salvando.</summary>

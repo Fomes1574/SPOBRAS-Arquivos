@@ -336,7 +336,7 @@ public sealed class CelularTests : IDisposable
         app.Configurar(c => c with { Pasta = new Escolhido("pasta:" + _p.Saida, "Relatórios") });
         app.Rascunho.Alterar(d => d with { Data = "31/02/2026" });
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => app.Rascunho.GerarAsync(_p, app.Config));
-        Assert.Contains("data do relatório", ex.Message);
+        Assert.Contains("A data não é uma data válida", ex.Message);
         Assert.Contains("pelo menos uma foto", ex.Message);
         Assert.Empty(Directory.GetFiles(_p.Saida, "*", SearchOption.AllDirectories));
     }

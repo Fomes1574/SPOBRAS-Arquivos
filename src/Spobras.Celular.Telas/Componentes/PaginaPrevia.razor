@@ -45,7 +45,7 @@
 
     // O Razor reserva a etiqueta "text": a linha do SVG e montada como texto (sempre escapado).
     private static string Linha(TextoDesenho t, int i, double x, double y, bool justificar) =>
-        $"<text x=\"{Num(x)}\" y=\"{Num(y)}\" font-size=\"{Num(t.Tamanho)}\" font-weight=\"{(t.Negrito ? 700 : 400)}\" fill=\"#{t.Cor}\" " +
+        $"<text x=\"{Num(x)}\" y=\"{Num(y)}\" font-size=\"{Num(t.Tamanho)}\" font-weight=\"{(t.Negrito ? 700 : 400)}\"{(t.Italico ? " font-style=\"italic\"" : "")} fill=\"#{t.Cor}\" " +
         $"text-anchor=\"{(t.Alinhamento == Alinhamento.Centro ? "middle" : "start")}\"" +
         (justificar ? $" textLength=\"{Num(t.Area.Largura)}\" lengthAdjust=\"spacing\"" : "") +
         $">{System.Net.WebUtility.HtmlEncode(t.Linhas[i])}</text>";
