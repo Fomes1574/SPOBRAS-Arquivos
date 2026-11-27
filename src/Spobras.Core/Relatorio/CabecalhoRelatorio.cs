@@ -128,17 +128,21 @@ public static class CabecalhoRelatorio
         return campos;
     }
 
-    /// <summary>Texto do rodape, a esquerda: "Escola · Relatório fotográfico de 17/11/2026", encurtado se preciso.</summary>
+    /// <summary>
+    /// Texto do rodape, a esquerda: "Escola · 17/11/2026" (o titulo ja esta no alto da pagina), encurtado se preciso.
+    /// Sem escola e sem data, fica vazio.
+    /// </summary>
     public static string Rodape(DadosRelatorio d)
     {
-        string fim = "Relatório fotográfico" + (d.Data is { } data ? " de " + Data(data) : "");
+        string fim = d.Data is { } data ? Data(data) : "";
         string escola = d.Unidade.Trim();
         double largura = GradeRelatorio.Largura * 0.78;
-        string texto = escola.Length > 0 ? escola + " · " + fim : fim;
+        string Juntar(string e) => string.Join(" · ", new[] { e, fim }.Where(p => p.Length > 0));
+        string texto = Juntar(escola);
         while (escola.Length > 0 && TextoMedido.Largura(texto, GradeRelatorio.LetraDoRodape, false) > largura)
         {
             escola = escola[..^1].TrimEnd();
-            texto = escola + "… · " + fim;
+            texto = Juntar(escola + "…");
         }
 
         return texto;

@@ -147,7 +147,7 @@ public class RelatorioPdfTests : IDisposable
 
             string texto = string.Join(" ", palavras.Select(w => w.Text));
             Assert.Contains($"Página {i + 1} de {plano.Paginas.Count}", texto);
-            Assert.Contains("CEU Exemplo Alfa · Relatório fotográfico de 10/11/2026", texto);
+            Assert.Contains("CEU Exemplo Alfa · 10/11/2026", texto);
             // cabecalho completo em todas as paginas
             Assert.Contains("10 de novembro de 2026", texto);
             Assert.Contains("UNIDADE EDUCACIONAL", texto);

@@ -302,7 +302,7 @@ public class RelatorioFotograficoTests : IDisposable
         Assert.Contains($"'Relatório'!$C$1:$M${alturas.Count}", Parte(caminho, "xl/workbook.xml").Descendants(S + "definedName").Single().Value);
         string rodape = planilha.Descendants(S + "oddFooter").Single().Value;
         Assert.Contains("Página &P de &N", rodape);
-        Assert.Contains("EMEF Exemplo · Relatório fotográfico de 10/11/2026", rodape);
+        Assert.Contains("EMEF Exemplo · 10/11/2026", rodape);
         var pagina1 = planilha.Descendants(S + "pageSetup").Single();
         Assert.Equal("portrait", (string)pagina1.Attribute("orientation")!);
         Assert.Equal("9", (string)pagina1.Attribute("paperSize")!); // A4

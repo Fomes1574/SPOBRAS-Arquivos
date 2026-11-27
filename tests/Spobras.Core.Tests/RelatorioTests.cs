@@ -43,8 +43,14 @@ public class RelatorioTests
             Assert.Equal(f.Quadro.Y + f.Quadro.Altura / 2, f.Imagem.Y + f.Imagem.Altura / 2, 1);
 
             // legenda colada no quadro, cada linha cabe na largura, espaco de pelo menos 2 linhas
-            Assert.Equal(f.Quadro.Base + GradeRelatorio.RespiroDaLegenda, f.Legenda.Y, 3);
-            Assert.True(f.Legenda.Altura >= 2 * GradeRelatorio.LetraDaLegenda * GradeRelatorio.AlturaDaLinhaDaLegenda - 0.01);
+            // sem texto nenhum na linha, nada fica reservado embaixo do quadro
+            Assert.Equal(f.Quadro.Base + (f.Espaco.Altura > f.Quadro.Altura + 0.01 ? GradeRelatorio.RespiroDaLegenda : 0), f.Legenda.Y, 3);
+            // com legenda em alguma foto, a linha guarda pelo menos 2 linhas de legenda embaixo do quadro (as fotos de baixo nao sobem)
+            if (plano.Paginas.SelectMany(p => p.Fotos).Any(x => x.LinhasDaLegenda.Count > 0))
+            {
+                Assert.True(f.Espaco.Altura - f.Quadro.Altura >= GradeRelatorio.RespiroDaLegenda + 2 * GradeRelatorio.LetraDaLegenda * GradeRelatorio.AlturaDaLinhaDaLegenda - 0.01, $"{onde} foto {f.Numero} sem espaço de 2 linhas");
+            }
+
             Assert.True(f.LinhasDaLegenda.Count * GradeRelatorio.LetraDaLegenda * GradeRelatorio.AlturaDaLinhaDaLegenda <= f.Legenda.Altura + 0.01);
             Assert.All(f.LinhasDaLegenda, l => Assert.True(TextoMedido.Largura(l, GradeRelatorio.LetraDaLegenda, true) <= f.Quadro.Largura + 0.01, $"{onde} legenda passa da largura: {l}"));
             Assert.All(f.LinhasDaDescricao, l => Assert.True(TextoMedido.Largura(l, GradeRelatorio.LetraDaDescricao, false) <= f.Quadro.Largura + 0.01));
@@ -266,7 +272,7 @@ public class RelatorioTests
             Assert.DoesNotContain(desenho.OfType<RetanguloDesenho>(), r => r.Fundo is not null && r.Fundo != DesenhoRelatorio.FundoDoQuadro); // sem fundo cinza no cabecalho
         }
 
-        Assert.Equal("CEU Exemplo Ômega – Construção de nova unidade · Relatório fotográfico de 17/11/2026", plano.Cabecalho.Rodape);
+        Assert.Equal("CEU Exemplo Ômega – Construção de nova unidade · 17/11/2026", plano.Cabecalho.Rodape);
     }
 
     [Fact]
@@ -288,7 +294,7 @@ public class RelatorioTests
         var a = plano.Paginas[0].Fotos[0];
         var b = plano.Paginas[0].Fotos[1];
         Assert.Empty(a.LinhasDaLegenda);
-        Assert.Equal(b.Legenda.Altura, a.Legenda.Altura, 3);
+        Assert.Equal(b.Espaco.Altura, a.Espaco.Altura, 3); // a foto sem legenda guarda o mesmo espaco da vizinha
 
         Assert.False(PaginadorRelatorio.Paginar([], new OpcoesRelatorio()).PodeGerar);
         Assert.False(PaginadorRelatorio.Paginar([Horizontal(1)], new OpcoesRelatorio { FotosPorPagina = 3 }).PodeGerar);
