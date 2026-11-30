@@ -345,7 +345,19 @@ public static class GeradorRelatorio
                     case CabecalhoDosItens cab:
                         {
                             int l = NovaLinha(cab.Altura);
-                            foreach (var (rotulo, a, b) in new[] { ("Nº", 0, 0), ("ITEM", 1, 4), ("LOCAL", 5, 8), ("PERÍODO", 9, 10) })
+                            var k = cab.Colunas;
+                            var colunas = new List<(string, int, int)> { ("Nº", 0, 0), ("ITEM", k.ItemNoExcel.Inicio, k.ItemNoExcel.Fim) };
+                            if (k.ComLocal)
+                            {
+                                colunas.Add(("LOCAL", k.LocalNoExcel.Inicio, k.LocalNoExcel.Fim));
+                            }
+
+                            if (k.ComPeriodo)
+                            {
+                                colunas.Add(("PERÍODO", k.PeriodoNoExcel.Inicio, k.PeriodoNoExcel.Fim));
+                            }
+
+                            foreach (var (rotulo, a, b) in colunas)
                             {
                                 Caixa(l, C(a), l, C(b), ECabItens, Rico((rotulo, FichaRelatorio.LetraDoRotulo, true, DesenhoRelatorio.Cinza)));
                             }
@@ -361,9 +373,17 @@ public static class GeradorRelatorio
                             int estilo = comDescricao ? ECelItem : ECelItemBase;
                             double lt2 = FichaRelatorio.LetraDaTabela;
                             Caixa(l, C(0), l, C(0), estilo, Rico((it.Numero.ToString(CultureInfo.InvariantCulture), lt2, false, DesenhoRelatorio.Preto)));
-                            Caixa(l, C(1), l, C(4), estilo, Rico((string.Join(" ", it.LinhasDoNome), lt2, true, DesenhoRelatorio.Preto)));
-                            Caixa(l, C(5), l, C(8), estilo, it.LinhasDoLocal.Count > 0 ? Rico((string.Join(" ", it.LinhasDoLocal), lt2, false, DesenhoRelatorio.Preto)) : null);
-                            Caixa(l, C(9), l, m, estilo, it.LinhasDoPeriodo.Count > 0 ? Rico((string.Join(" ", it.LinhasDoPeriodo), lt2, false, DesenhoRelatorio.Preto)) : null);
+                            var k = it.Colunas;
+                            Caixa(l, C(k.ItemNoExcel.Inicio), l, C(k.ItemNoExcel.Fim), estilo, Rico((string.Join(" ", it.LinhasDoNome), lt2, true, DesenhoRelatorio.Preto)));
+                            if (k.ComLocal)
+                            {
+                                Caixa(l, C(k.LocalNoExcel.Inicio), l, C(k.LocalNoExcel.Fim), estilo, it.LinhasDoLocal.Count > 0 ? Rico((string.Join(" ", it.LinhasDoLocal), lt2, false, DesenhoRelatorio.Preto)) : null);
+                            }
+
+                            if (k.ComPeriodo)
+                            {
+                                Caixa(l, C(k.PeriodoNoExcel.Inicio), l, C(k.PeriodoNoExcel.Fim), estilo, it.LinhasDoPeriodo.Count > 0 ? Rico((string.Join(" ", it.LinhasDoPeriodo), lt2, false, DesenhoRelatorio.Preto)) : null);
+                            }
                             if (comDescricao)
                             {
                                 int ld = NovaLinha(it.Altura - cima);

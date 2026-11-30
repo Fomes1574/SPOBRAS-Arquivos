@@ -307,7 +307,18 @@ public static class DesenhoRelatorio
                 case CabecalhoDosItens cab:
                     {
                         double y = cab.Y + 0.6 * mm;
-                        var colunas = new[] { ("Nº", FichaRelatorio.ColunaNumero), ("ITEM", FichaRelatorio.ColunaItem), ("LOCAL", FichaRelatorio.ColunaLocal), ("PERÍODO", FichaRelatorio.ColunaPeriodo) };
+                        var k = cab.Colunas;
+                        var colunas = new List<(string, (double, double))> { ("Nº", k.Numero), ("ITEM", k.Item) };
+                        if (k.ComLocal)
+                        {
+                            colunas.Add(("LOCAL", k.Local));
+                        }
+
+                        if (k.ComPeriodo)
+                        {
+                            colunas.Add(("PERÍODO", k.Periodo));
+                        }
+
                         foreach (var (rotulo, (x, w)) in colunas)
                         {
                             Linhas(x0 + x, y, w, [rotulo], FichaRelatorio.LetraDoRotulo, true, Cinza);
@@ -320,11 +331,20 @@ public static class DesenhoRelatorio
                 case ItemDaFicha it:
                     {
                         double y = it.Y + 1.2 * mm, lt = FichaRelatorio.LetraDaTabela;
-                        Linhas(x0 + FichaRelatorio.ColunaNumero.X, y, FichaRelatorio.ColunaNumero.Largura, [it.Numero.ToString(System.Globalization.CultureInfo.InvariantCulture)], lt, false, Preto);
-                        Linhas(x0 + FichaRelatorio.ColunaItem.X, y, FichaRelatorio.ColunaItem.Largura, it.LinhasDoNome, lt, true, Preto);
-                        Linhas(x0 + FichaRelatorio.ColunaLocal.X, y, FichaRelatorio.ColunaLocal.Largura, it.LinhasDoLocal, lt, false, Preto);
-                        Linhas(x0 + FichaRelatorio.ColunaPeriodo.X, y, FichaRelatorio.ColunaPeriodo.Largura, it.LinhasDoPeriodo, lt, false, Preto);
-                        Linhas(x0 + FichaRelatorio.ColunaItem.X, y + it.AlturaDaLinhaDeCima + 0.6 * mm, largura - FichaRelatorio.ColunaItem.X, it.LinhasDaDescricao, lt, false, Descricao);
+                        var k = it.Colunas;
+                        Linhas(x0 + k.Numero.X, y, k.Numero.Largura, [it.Numero.ToString(System.Globalization.CultureInfo.InvariantCulture)], lt, false, Preto);
+                        Linhas(x0 + k.Item.X, y, k.Item.Largura, it.LinhasDoNome, lt, true, Preto);
+                        if (k.ComLocal)
+                        {
+                            Linhas(x0 + k.Local.X, y, k.Local.Largura, it.LinhasDoLocal, lt, false, Preto);
+                        }
+
+                        if (k.ComPeriodo)
+                        {
+                            Linhas(x0 + k.Periodo.X, y, k.Periodo.Largura, it.LinhasDoPeriodo, lt, false, Preto);
+                        }
+
+                        Linhas(x0 + k.Item.X, y + it.AlturaDaLinhaDeCima + 0.6 * mm, largura - k.Item.X, it.LinhasDaDescricao, lt, false, Descricao);
                         e.Add(new LinhaDesenho(x0, it.Base, x0 + largura, it.Base, BordaClara, 0.6));
                         break;
                     }

@@ -216,6 +216,59 @@ public class RelatorioFichaTests
     }
 
     [Fact]
+    public void Coluna_da_tabela_de_itens_sem_nenhum_dado_nao_aparece()
+    {
+        // Com local e periodo em algum item, as quatro colunas.
+        var com = PaginadorRelatorio.Paginar([Foto(1)], new OpcoesRelatorio { Tipo = TipoRelatorio.Ficha }, Dados);
+        var cab = com.Paginas[0].Ficha!.OfType<CabecalhoDosItens>().Single();
+        Assert.True(cab.Colunas.ComLocal && cab.Colunas.ComPeriodo);
+        Assert.Contains("PERÍODO", TodoTexto(com));
+
+        // Nenhum item com periodo: o rotulo PERÍODO some e o nome ganha a largura.
+        var semPeriodo = Dados with { Itens = [new ItemRelatorio("Lona") { Local = "Externo" }] };
+        var plano = PaginadorRelatorio.Paginar([Foto(1)], new OpcoesRelatorio { Tipo = TipoRelatorio.Ficha }, semPeriodo);
+        var k = plano.Paginas[0].Ficha!.OfType<CabecalhoDosItens>().Single().Colunas;
+        Assert.True(k.ComLocal);
+        Assert.False(k.ComPeriodo);
+        var texto = TodoTexto(plano).ToList();
+        Assert.DoesNotContain("PERÍODO", texto);
+        Assert.Contains("LOCAL", texto);
+        Assert.Contains("Externo", texto);
+        Assert.True(k.Item.Largura > com.Paginas[0].Ficha!.OfType<CabecalhoDosItens>().Single().Colunas.Item.Largura);
+
+        // Nem local nem periodo: so Nº e ITEM, e o nome usa a linha toda.
+        var so = Dados with { Itens = [new ItemRelatorio("Lona"), new ItemRelatorio("Pintura") { Descricao = "Duas demãos." }] };
+        plano = PaginadorRelatorio.Paginar([Foto(1)], new OpcoesRelatorio { Tipo = TipoRelatorio.Ficha }, so);
+        texto = TodoTexto(plano).ToList();
+        Assert.DoesNotContain("PERÍODO", texto);
+        Assert.DoesNotContain("LOCAL", texto);
+        Assert.Contains("ITEM", texto);
+        Assert.Contains("Duas demãos.", texto);
+        k = plano.Paginas[0].Ficha!.OfType<CabecalhoDosItens>().Single().Colunas;
+        Assert.Equal(GradeRelatorio.Largura, k.Item.X + k.Item.Largura, 3);
+
+        // So periodo: some LOCAL. As colunas nunca passam da largura util nem se encavalam.
+        foreach (var (local, periodo) in new[] { (true, true), (true, false), (false, true), (false, false) })
+        {
+            var c = new ColunasDosItens(local, periodo);
+            double fim = c.Item.X + c.Item.Largura;
+            if (local)
+            {
+                Assert.True(c.Local.X >= fim);
+                fim = c.Local.X + c.Local.Largura;
+            }
+
+            if (periodo)
+            {
+                Assert.True(c.Periodo.X >= fim);
+                fim = c.Periodo.X + c.Periodo.Largura;
+            }
+
+            Assert.True(fim <= GradeRelatorio.Largura + 0.01);
+        }
+    }
+
+    [Fact]
     public void Modelo_simples_continua_com_cabecalho_completo_e_ficha_nao_tem_limite_de_300()
     {
         string grande = "<p>" + new string('a', 20) + string.Concat(Enumerable.Repeat(" palavra", 80)) + "</p>";

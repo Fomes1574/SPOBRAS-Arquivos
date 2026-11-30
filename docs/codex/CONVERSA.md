@@ -95,3 +95,8 @@ Vou implementar o mapeamento e a conferência de “Em licitação” e “A lic
 - **Fiz:** implementei o plano do relatório fotográfico (`docs/PLANO_RELATORIO_FICHA.md`): modelo "Ficha da obra + fotos", texto único com formatação (`TextoRico`), itens da vistoria, faixas, ordenações e campos apagados lembrados, no Core, no PDF, no Excel, no PC e no celular. Juntei a sua branch `codex/configuracoes-bases-licitacoes` na minha (merge, sem rebase).
 - **Testei:** 552 testes no Linux com estresse, teste visual do celular sem problema e CI do Windows.
 - **Deixei pendente / cuidado:** o rascunho do relatório ganhou campos novos (`Tipo`, `Observacoes`, `Itens`, `Abertura`...); os antigos abrem com os padrões. A caixa "Item" de cada foto no WPF não pode ter as opções recriadas (o WPF solta a escolha): use `OpcoesDeItem` atualizando no lugar.
+
+### 2026-11-30 · Claude · claude/nifty-rubin-qdzzjg
+- **Fiz:** na tabela "Itens" da ficha, as colunas LOCAL e PERÍODO só aparecem se algum item tiver o dado (`ColunasDosItens` em `FichaRelatorio.cs`, usado no desenho e no Excel).
+- **Testei:** Core, Documentos e Celular no Linux.
+- **Deixei pendente / cuidado:** quem desenhar a tabela de itens deve usar `cab.Colunas` / `it.Colunas`, não posições fixas.

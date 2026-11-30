@@ -34,13 +34,49 @@ public sealed record SecaoDaFicha(double Y, double Altura, string Titulo) : Bloc
 public sealed record LinhaDaFicha(double Y, double Altura, LinhaRica Linha, double Recuo, string Marcador, int Paragrafo, BlocoRico Bloco)
     : BlocoDaFicha(Y, Altura);
 
-/// <summary>Cabecalho da tabela de itens.</summary>
-public sealed record CabecalhoDosItens(double Y, double Altura) : BlocoDaFicha(Y, Altura);
+/// <summary>
+/// Colunas da tabela de itens. LOCAL e PERÍODO so existem se algum item tiver o dado; sem elas, o nome do item
+/// ganha a largura que sobrou. <c>Inicio</c> e <c>Fim</c> sao as colunas da grade do Excel (0 a 10).
+/// </summary>
+public sealed record ColunasDosItens(bool ComLocal, bool ComPeriodo)
+{
+    private const double Mm = GradeRelatorio.Mm;
+
+    public (double X, double Largura) Numero => (0, 5 * Mm);
+
+    public (double X, double Largura) Item => (ComLocal, ComPeriodo) switch
+    {
+        (true, true) => (6.5 * Mm, 75 * Mm),
+        (true, false) => (6.5 * Mm, 100 * Mm),
+        (false, true) => (6.5 * Mm, 136.5 * Mm),
+        _ => (6.5 * Mm, GradeRelatorio.Largura - 6.5 * Mm),
+    };
+
+    public (double X, double Largura) Local => ComPeriodo ? (83 * Mm, 60 * Mm) : (108.5 * Mm, GradeRelatorio.Largura - 108.5 * Mm);
+
+    public (double X, double Largura) Periodo => (145 * Mm, GradeRelatorio.Largura - 145 * Mm);
+
+    public (int Inicio, int Fim) ItemNoExcel => (ComLocal, ComPeriodo) switch
+    {
+        (true, true) => (1, 4),
+        (true, false) => (1, 5),
+        (false, true) => (1, 8),
+        _ => (1, 10),
+    };
+
+    public (int Inicio, int Fim) LocalNoExcel => ComPeriodo ? (5, 8) : (6, 10);
+
+    public (int Inicio, int Fim) PeriodoNoExcel => (9, 10);
+}
+
+/// <summary>Cabecalho da tabela de itens (so com as colunas que tem dado).</summary>
+public sealed record CabecalhoDosItens(double Y, double Altura, ColunasDosItens Colunas) : BlocoDaFicha(Y, Altura);
 
 /// <summary>Um item na tabela: numero, nome, local, periodo e, embaixo, a descricao.</summary>
 public sealed record ItemDaFicha(
     double Y, double Altura, int Numero, IReadOnlyList<string> LinhasDoNome, IReadOnlyList<string> LinhasDoLocal,
-    IReadOnlyList<string> LinhasDoPeriodo, IReadOnlyList<string> LinhasDaDescricao, double AlturaDaLinhaDeCima, ItemRelatorio Item)
+    IReadOnlyList<string> LinhasDoPeriodo, IReadOnlyList<string> LinhasDaDescricao, double AlturaDaLinhaDeCima, ItemRelatorio Item,
+    ColunasDosItens Colunas)
     : BlocoDaFicha(Y, Altura);
 
 /// <summary>
@@ -58,9 +94,6 @@ public static class FichaRelatorio
     public const double LetraDoRotulo = GradeRelatorio.LetraDoRotulo, LetraDoValor = 10, LetraDaSecao = 10.5, LetraDaTabela = 9.2;
     public const double LarguraDaFoto = 63 * Mm, AlturaDaFoto = 47 * Mm, EspacoDaFoto = 5 * Mm, EspacoEntreColunas = 4 * Mm;
     public const double RecuoDaLista = 5 * Mm;
-
-    /// <summary>Colunas da tabela de itens (x dentro da area util, largura).</summary>
-    public static readonly (double X, double Largura) ColunaNumero = (0, 5 * Mm), ColunaItem = (6.5 * Mm, 75 * Mm), ColunaLocal = (83 * Mm, 60 * Mm), ColunaPeriodo = (145 * Mm, 41 * Mm);
 
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
@@ -221,19 +254,21 @@ public static class FichaRelatorio
             Secao(TituloItens);
             double altoCab = LetraDoRotulo * 1.25 + 2 * Mm;
             unidades[^1] = unidades[^1] with { PrenderComProxima = true };
-            unidades.Add(new Unidade(altoCab, 0, true, y => new CabecalhoDosItens(y, altoCab)));
+            // Coluna sem nenhum dado nao aparece (nem o rotulo).
+            var cols = new ColunasDosItens(itens.Any(i => L(i.Local).Length > 0), itens.Any(i => Periodo(i).Length > 0));
+            unidades.Add(new Unidade(altoCab, 0, true, y => new CabecalhoDosItens(y, altoCab, cols)));
             double lh = LetraDaTabela * 1.25;
             for (int n = 0; n < itens.Count; n++)
             {
                 var it = itens[n];
-                var nome = TextoMedido.Quebrar(L(it.Nome), ColunaItem.Largura, LetraDaTabela, true);
-                IReadOnlyList<string> local = L(it.Local) is { Length: > 0 } lo ? TextoMedido.Quebrar(lo, ColunaLocal.Largura, LetraDaTabela, false) : [];
-                IReadOnlyList<string> periodo = Periodo(it) is { Length: > 0 } pe ? TextoMedido.Quebrar(pe, ColunaPeriodo.Largura, LetraDaTabela, false) : [];
-                IReadOnlyList<string> descricao = L(it.Descricao) is { Length: > 0 } de ? TextoMedido.Quebrar(de, largura - ColunaItem.X, LetraDaTabela, false) : [];
+                var nome = TextoMedido.Quebrar(L(it.Nome), cols.Item.Largura, LetraDaTabela, true);
+                IReadOnlyList<string> local = L(it.Local) is { Length: > 0 } lo ? TextoMedido.Quebrar(lo, cols.Local.Largura, LetraDaTabela, false) : [];
+                IReadOnlyList<string> periodo = Periodo(it) is { Length: > 0 } pe ? TextoMedido.Quebrar(pe, cols.Periodo.Largura, LetraDaTabela, false) : [];
+                IReadOnlyList<string> descricao = L(it.Descricao) is { Length: > 0 } de ? TextoMedido.Quebrar(de, largura - cols.Item.X, LetraDaTabela, false) : [];
                 double cima = Math.Max(nome.Count, Math.Max(local.Count, Math.Max(periodo.Count, 1))) * lh;
                 double alto = 1.2 * Mm + cima + (descricao.Count > 0 ? 0.6 * Mm + descricao.Count * lh : 0) + 1.4 * Mm;
                 int numero = n + 1;
-                unidades.Add(new Unidade(alto, 0, false, y => new ItemDaFicha(y, alto, numero, nome, local, periodo, descricao, cima, it)));
+                unidades.Add(new Unidade(alto, 0, false, y => new ItemDaFicha(y, alto, numero, nome, local, periodo, descricao, cima, it, cols)));
             }
         }
 

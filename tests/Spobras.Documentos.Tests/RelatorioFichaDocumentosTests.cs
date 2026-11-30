@@ -153,6 +153,55 @@ public class RelatorioFichaDocumentosTests : IDisposable
     }
 
     [Fact]
+    public void Coluna_sem_dado_some_da_tabela_de_itens_no_pdf_e_no_excel()
+    {
+        var lona = new ItemRelatorio("Lona") { Local = "Externo" }; // sem periodo, como no relatorio real que o usuario mandou
+        foreach (var itens in new[] { new[] { lona }, new[] { new ItemRelatorio("Lona") } })
+        {
+            var (_, fotos, dados) = Montar(new OpcoesRelatorio { Tipo = TipoRelatorio.Ficha, FotosPorPagina = 4 }, comAbertura: false);
+            var plano = PaginadorRelatorio.Paginar([.. fotos.Select(f => f with { Item = null })], new OpcoesRelatorio { Tipo = TipoRelatorio.Ficha, FotosPorPagina = 4 }, dados with { Itens = itens });
+            bool comLocal = itens[0].Local.Length > 0;
+            string pdf = Path.Combine(_pasta, $"itens-{comLocal}.pdf");
+            GeradorRelatorioPdf.Gerar(plano, pdf);
+            using (var doc = PdfDocument.Open(pdf))
+            {
+                string ficha = string.Join(" ", doc.GetPage(1).GetWords().Select(w => w.Text));
+                Assert.Contains("Lona", ficha);
+                Assert.DoesNotContain("PERÍODO", ficha);
+                Assert.Equal(comLocal, ficha.Contains("LOCAL", StringComparison.Ordinal));
+            }
+
+            string xlsx = Path.Combine(_pasta, $"itens-{comLocal}.xlsx");
+            GeradorRelatorio.Gerar(plano, xlsx);
+            using (var doc = SpreadsheetDocument.Open(xlsx, false))
+            {
+                Assert.Empty(new OpenXmlValidator().Validate(doc).Select(e => e.Description));
+            }
+
+            using var zip = ZipFile.OpenRead(xlsx);
+            XNamespace s = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+            XDocument planilha;
+            using (var f = zip.GetEntry("xl/worksheets/sheet1.xml")!.Open())
+            {
+                planilha = XDocument.Load(f);
+            }
+
+            string textos = string.Join("|", planilha.Descendants(s + "t").Select(t => t.Value));
+            Assert.Contains("Lona", textos);
+            Assert.DoesNotContain("PERÍODO", textos);
+            Assert.Equal(comLocal, textos.Contains("LOCAL", StringComparison.Ordinal));
+            var celulas = new HashSet<string>();
+            foreach (string mescla in planilha.Descendants(s + "mergeCell").Select(m => m.Attribute("ref")!.Value))
+            {
+                foreach (string celula in Celulas(mescla))
+                {
+                    Assert.True(celulas.Add(celula), $"mescla {mescla} cruza com outra");
+                }
+            }
+        }
+    }
+
+    [Fact]
     public void Ficha_longa_continua_e_gera_nos_dois_formatos()
     {
         string longo = string.Concat(Enumerable.Range(1, 70).Select(i => $"<p>Parágrafo {i}: <b>serviço</b> conferido, <span class=\"t-maior\">sem pendências</span>.</p>"));

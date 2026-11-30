@@ -1,5 +1,12 @@
 # Progresso
 
+## Relatório: coluna sem dado some da tabela de Itens (30/11/2026)
+
+- **Problema (relatório real do usuário, não versionado):** com o período em branco em todos os itens, a ficha ainda mostrava o rótulo PERÍODO e a coluna vazia.
+- **Correção:** na tabela "Itens" da ficha, LOCAL e PERÍODO só aparecem se algum item tiver o dado. Sem elas, o nome do item ganha a largura. Vale para o PDF, o Excel e as prévias do PC e do celular, que usam o mesmo desenho.
+- **Regra geral mantida:** campo em branco não sai no papel, nem o rótulo nem o espaço.
+- **Testes:** Core (as quatro combinações de colunas, sem encavalar e sem passar da largura) e Documentos (PDF e Excel sem "PERÍODO", Excel válido e sem mesclas cruzadas). Core 215, Documentos 91 e Celular 80 passam.
+
 ## Relatório fotográfico: modelo "Ficha da obra + fotos", itens e ordenar (27/11/2026)
 
 Implementado o que estava em `PLANO_RELATORIO_FICHA.md`, no PC e no celular.
