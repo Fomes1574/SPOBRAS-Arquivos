@@ -24,6 +24,15 @@ public sealed record TextoExtraido(int Paginas, IReadOnlyList<LinhaPdf> Linhas, 
 public sealed record PalavraPosicionada(string Texto, double Esquerda, double Direita, double Topo, double Altura)
 {
     public double Base => Topo + Altura;
+
+    /// <summary>A palavra esta em negrito (so no PDF com texto; o OCR nao informa).</summary>
+    public bool Negrito { get; init; }
+
+    /// <summary>Tamanho da letra em pontos (null = desconhecido, como no OCR).</summary>
+    public double? Fonte { get; init; }
+
+    /// <summary>Cor da letra "RRGGBB" (null = preta ou desconhecida).</summary>
+    public string? Cor { get; init; }
 }
 
 /// <summary>
@@ -77,7 +86,8 @@ public static partial class TextoPdf
                 cancelamento.ThrowIfCancellationRequested();
                 double altura = pagina.Height;
                 var palavras = pagina.GetWords().Where(p => !string.IsNullOrWhiteSpace(p.Text))
-                    .Select(w => new PalavraPosicionada(w.Text, w.BoundingBox.Left, w.BoundingBox.Right, altura - w.BoundingBox.Top, w.BoundingBox.Height))
+                    .Select(w => new PalavraPosicionada(Normalizar(w.Text), w.BoundingBox.Left, w.BoundingBox.Right, altura - w.BoundingBox.Top, w.BoundingBox.Height))
+                    .Where(p => p.Texto.Length > 0)
                     .ToList();
                 if (palavras.Count == 0 && ocr is { Disponivel: true } && ImagemDaPagina(pagina) is { } imagem)
                 {
@@ -86,7 +96,7 @@ public static partial class TextoPdf
                     try
                     {
                         File.WriteAllBytes(temporario, imagem.Dados);
-                        palavras = [.. ocr.LerImagem(temporario).Where(p => !string.IsNullOrWhiteSpace(p.Texto))];
+                        palavras = [.. ocr.LerImagem(temporario).Select(p => p with { Texto = Normalizar(p.Texto) }).Where(p => p.Texto.Length > 0)];
                     }
                     finally
                     {
@@ -234,8 +244,43 @@ public static partial class TextoPdf
     }
 
     /// <summary>
-    /// Passa o PDF (ou a foto de um documento) para uma planilha o mais parecida possivel com ele: so a tabela,
-    /// com as colunas, mesclas, negrito, cores e alinhamento do PDF (ver <see cref="TabelaPdf"/>).
+    /// Texto como uma pessoa digitaria: as ligaduras que o PDF guarda como uma letra so ("ﬁ", "ﬂ", "ﬀ", "ﬃ", "ﬄ",
+    /// "ﬅ", "ﬆ") voltam a ser letras separadas, e o hifen invisivel (U+00AD) sai. O resto nao muda.
+    /// </summary>
+    public static string Normalizar(string? texto)
+    {
+        if (string.IsNullOrEmpty(texto))
+        {
+            return "";
+        }
+
+        if (!texto.Any(c => c is (>= '\uFB00' and <= '\uFB06') or '\u00AD'))
+        {
+            return texto;
+        }
+
+        var sb = new System.Text.StringBuilder(texto.Length + 4);
+        foreach (char c in texto)
+        {
+            sb.Append(c switch
+            {
+                '\uFB00' => "ff",
+                '\uFB01' => "fi",
+                '\uFB02' => "fl",
+                '\uFB03' => "ffi",
+                '\uFB04' => "ffl",
+                '\uFB05' or '\uFB06' => "st",
+                '\u00AD' => "",
+                _ => c.ToString(),
+            });
+        }
+
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Passa o PDF (ou a foto de um documento) para uma planilha o mais parecida possivel com ele: as tabelas com as
+    /// colunas, mesclas, negrito, cores e alinhamento do PDF, e o texto corrido em paragrafos (ver <see cref="TabelaPdf"/>).
     /// Devolve as linhas lidas e quais paginas precisaram de OCR ou ficaram sem texto.
     /// </summary>
     public static TextoExtraido ParaExcel(string pdf, string saida, CancellationToken cancelamento = default, IOcr? ocr = null)
@@ -247,6 +292,11 @@ public static partial class TextoPdf
         }
 
         var tabela = imagem ? TabelaPdf.LerImagem(pdf, ocr!) : TabelaPdf.Ler(pdf, cancelamento, ocr);
+        if (tabela.Linhas.Count == 0 && tabela.PaginasDeDesenho.Count > 0 && tabela.PaginasSemTexto.Count == 0)
+        {
+            throw new PdfInvalidoException($"\"{Path.GetFileName(pdf)}\" só tem desenho técnico (planta ou prancha), que não vira planilha.");
+        }
+
         if (tabela.Linhas.Count == 0)
         {
             throw new PdfInvalidoException(ocr is { Disponivel: true }
@@ -255,7 +305,7 @@ public static partial class TextoPdf
         }
 
         GravadorTabela.Gravar(tabela, saida);
-        var linhas = tabela.Linhas.Select((l, i) => new LinhaPdf(l.Pagina, i + 1, [.. l.Textos.Where(t => t.Length > 0)])).ToList();
+        var linhas = tabela.Linhas.Where(l => !l.Espaco).Select((l, i) => new LinhaPdf(l.Pagina, i + 1, [.. l.Textos.Where(t => t.Length > 0)])).ToList();
         return new TextoExtraido(tabela.Paginas, linhas, tabela.PaginasSemTexto, tabela.PaginasPorOcr) { Tabela = tabela };
     }
 }

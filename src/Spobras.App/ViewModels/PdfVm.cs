@@ -363,7 +363,9 @@ public sealed partial class PdfVm : TelaVm
                                         criados.Add(saida);
                                         notas.Add($"{original} virou “{Path.GetFileName(saida)}” ({Formato.Plural(lido.Linhas.Count, "linha", "linhas")}"
                                                   + (lido.Tabela is { } t && t.Larguras.Count > 0 ? $", {Formato.Plural(t.Larguras.Count, "coluna", "colunas")})" : ")")
-                                                  + (lido.Tabela is { PaginasPorAlinhamento.Count: > 0 } sem ? $"; {Formato.Plural(sem.PaginasPorAlinhamento.Count, "página sem linhas de tabela foi lida", "páginas sem linhas de tabela foram lidas")} pelo alinhamento, confira" : "")
+                                                  + (lido.Tabela is { } tt && tt.PaginasPorAlinhamento.Except(tt.PaginasDeTexto).Count() is > 0 and var semGrade ? $"; {Formato.Plural(semGrade, "página sem linhas de tabela foi lida", "páginas sem linhas de tabela foram lidas")} pelo alinhamento, confira" : "")
+                                                  + (lido.Tabela is { PaginasDeTexto.Count: > 0 } tx ? $"; {Formato.Plural(tx.PaginasDeTexto.Count, "página de texto saiu", "páginas de texto saíram")} em parágrafos" : "")
+                                                  + (lido.Tabela is { PaginasDeDesenho.Count: > 0 } de ? $"; {Formato.Plural(de.PaginasDeDesenho.Count, "página de desenho (planta ou prancha) ficou", "páginas de desenho (planta ou prancha) ficaram")} de fora" : "")
                                                   + (lido.LidasPorOcr.Count > 0 ? $"; {Formato.Plural(lido.LidasPorOcr.Count, "página lida", "páginas lidas")} pelo OCR, confira com atenção" : "")
                                                   + (lido.PaginasSemTexto.Count > 0 ? $"; {Formato.Plural(lido.PaginasSemTexto.Count, "página sem texto ficou", "páginas sem texto ficaram")} de fora" : ""));
                                     }

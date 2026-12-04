@@ -1,5 +1,13 @@
 # Progresso
 
+## PDF para Excel: texto corrido, formatação e desenho técnico (04/12/2026)
+
+- **Problema (PDFs reais do usuário, analisados fora do repositório):** um despacho de texto virou uma linha da planilha por linha do PDF, sem negrito nem alinhamento, com colunas falsas e "ﬁ" no lugar de "fi". Num cronograma, um valor escrito por cima do traço da grade saiu partido; pranchas de projeto viravam centenas de colunas; uma cor em padrão derrubava a leitura.
+- **Correção:** página sem grade separa tabela de texto; o texto vira parágrafos numa célula com quebra de linha, mantendo negrito (por trechos), tamanho, cor e alinhamento; ligaduras desfeitas; quebra de página entre as páginas do PDF; palavra na célula onde começa; desenho técnico fica de fora com aviso; OCR convertido de pixels para pontos; nenhuma linha passa de 409 pontos (corrigia também a linha de foto do relatório). Detalhes em `ARQUITETURA.md`, seção 13.5.
+- **Testes:** `PdfParaExcelTextoTests` (9 casos com PDFs sintéticos e planilha validada). Core 215, Dados 65, Documentos 100, Celular 82 e App 101 passam, com estresse. Conferido também nos PDFs reais (só local) e na planilha aberta no LibreOffice.
+- **Documentação:** a partir de agora `ARQUITETURA.md` é o contexto do projeto. Os planos já implementados (relatório com ficha, cronograma, licitações, câmera e leveza) foram resumidos na seção 13 e apagados; ao fazer isso, saíram endereços e números de contratos reais que estavam neles. Menções antigas a `PLANO_*.md` abaixo são histórico.
+- **Fica para depois (plano do PDF, seção 9):** escolher na tela "só as tabelas" ou "página como está", marcar a área à mão e imagens.
+
 ## Relatório: coluna sem dado some da tabela de Itens (30/11/2026)
 
 - **Problema (relatório real do usuário, não versionado):** com o período em branco em todos os itens, a ficha ainda mostrava o rótulo PERÍODO e a coluna vazia.

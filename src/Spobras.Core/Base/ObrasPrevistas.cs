@@ -2,7 +2,7 @@ namespace Spobras.Core.Base;
 
 /// <summary>
 /// As tres bases de obras da planilha mestra. Nunca se misturam: cada uma tem a sua tabela, os seus campos e a sua
-/// ficha (docs/PLANO_LICITACOES.md).
+/// ficha (docs/ARQUITETURA.md, secao 13.3).
 /// </summary>
 public enum BaseDeObras
 {

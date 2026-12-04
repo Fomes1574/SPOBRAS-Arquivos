@@ -1,6 +1,6 @@
 # Arquivos SPOBRAS: arquitetura final
 
-Versão 3.1, 11/11/2026. Este arquivo diz **como construir**. O que o app faz está em `docs/ESPECIFICACAO.md` (revisão 2.3). Onde os dois divergirem, vale este.
+Versão 3.2, 04/12/2026. Este arquivo diz **como construir** e é o contexto do projeto: as melhorias implementadas estão na seção 13. O que o app faz está em `docs/ESPECIFICACAO.md` (revisão 2.3). Onde os dois divergirem, vale este.
 
 ## 1. Decisões que mudam a especificação 2.3
 
@@ -199,6 +199,7 @@ OCR fica fora desta entrega (evolução posterior).
 - Modelos e logo entram no app pelo próprio usuário (Configurações → Modelos e logo) e ficam em `%LOCALAPPDATA%\ArquivosSPOBRAS\modelos`. O instalador não os contém.
 - Não inventar nomes de colunas: o que não estiver em `docs/FONTES.md` é pendência a perguntar.
 - Interface e mensagens em português do Brasil. Código e nomes de arquivos sem acentos.
+- **Este arquivo é o contexto do projeto.** Toda melhoria implementada entra na seção 13 (como ficou, regras e cuidados) e o plano dela é apagado. `docs/PLANO_*.md` só existe para o que ainda não foi feito.
 
 ## 12. App do celular (Android)
 
@@ -220,3 +221,71 @@ Regras do celular:
 - Câmera dentro do app (`getUserMedia` na WebView): formatos 4:3, 16:9, tela cheia e 1:1; flash automático, ligado, desligado e lanterna (quando o aparelho permite).
 - Arquivos gerados vão para a pasta escolhida (árvore SAF), opcionalmente numa subpasta por escola, sem nunca sobrescrever (nome ganha "(2)").
 - Assinatura do APK: com os segredos `ANDROID_KEYSTORE` e `ANDROID_KEYSTORE_SENHA` no GitHub, toda versão sai com a mesma chave e atualiza por cima. Sem eles, o CI usa a chave de teste.
+
+## 13. Melhorias implementadas (como ficou)
+
+Desde 04/12/2026, este arquivo é o contexto do projeto: toda melhoria implementada entra aqui, e o plano dela (`docs/PLANO_*.md`) deixa de existir. Planos só existem para o que ainda não foi feito. O histórico de cada entrega fica em `PROGRESSO.md` e no git.
+
+### 13.1 Relatório: "Ficha da obra + fotos", itens e ordenação (27/11/2026, PC e celular)
+
+- **Dois modelos, um rascunho:** "Relatório fotográfico" e "Ficha da obra + fotos", escolhidos no topo da tela e guardados no rascunho (`Tipo`). A troca redesenha a tela; o que só vale para a ficha some e volta com ela, sem se perder.
+- **Uma data e um texto:** o campo Data vale para os dois (na ficha, "Data da vistoria"). "Descrição geral" e "Observações da vistoria" são o mesmo campo (`Observacoes`, `TextoRico`): na ficha sai formatado, sem limite, continuando na página seguinte; no modelo simples sai sem formatação, com 300 caracteres no máximo (acima disso o app avisa e não gera).
+- **Borracha em todo campo**, inclusive os da Base: o campo apagado não sai no papel (nem rótulo nem espaço) e continua apagado ao reabrir e no "Atualizar da Base". "Trazer da Base" no campo recupera.
+- **Regra geral do projeto:** campo em branco não aparece no papel, nem o rótulo. Na tabela "Itens", as colunas LOCAL e PERÍODO só aparecem se algum item tiver o dado (`ColunasDosItens` em `FichaRelatorio.cs`; quem desenha usa `Colunas`, nunca posições fixas).
+- **Ficha:** título "Relatório de Vistoria" com o logo à direita, nome da escola maior, identificação em 2 colunas com a foto de abertura (3 sem ela), e os blocos Objeto, Observações e Itens. Campos extras da Base só se marcados (Modalidade, Término previsto, Situação), sem valores em dinheiro. Páginas de fotos com cabeçalho curto; rodapé "Escola · data" e "Página X de Y".
+- **Foto de abertura:** interruptor, tipo (Placa da obra, Fachada da escola, Outra) e borracha com Desfazer. O arquivo original nunca é tocado.
+- **Editor das Observações:** negrito, itálico, três tamanhos, tópicos, lista numerada e limpar (Ctrl+B e Ctrl+I no PC). No Excel saem negrito e itálico; tópicos e tamanhos podem variar com a versão do Excel.
+- **Itens:** opcionais, na etapa de fotos (nome, local e, na ficha, início, fim e descrição). Filtro, vínculo em lote, criar com Salvar/Cancelar, apagar mandando as fotos para "Sem item"; tudo com Desfazer. A câmera aberta a partir de um item põe as fotos nele.
+- **Texto embaixo da foto:** sem "Foto 01" e sem referências a números de foto no papel. Linhas, cada uma só se preenchida: legenda em negrito, item (" · local"), descrição. Sem nada, não sai texto. Faixa de item opcional na ficha (começa desligada).
+- **Página de fotos:** todas com o mesmo quadro, inteiras; 1, 2, 4, 6 ou 8 por página (no máximo 4 com descrição). O espaço do texto é igual em todas, pelo maior; sem texto, nada reservado.
+- **Ordenar:** por legenda ou item (escolhendo a ordem dos grupos), por formato, por nome, por data ou à mão. As ordenações são estáveis e se combinam; cada uma tem Desfazer.
+- **Fora, à espera do usuário:** objeto integral (coluna `OBJETO` da planilha de medições) e cronograma dos itens.
+- **Cuidado no WPF:** a caixa "Item" de cada foto não pode ter as opções recriadas; use `OpcoesDeItem`, atualizando no lugar.
+
+### 13.2 Cronograma (19/11/2026)
+
+- **Busca de contrato:** a partir de 3 caracteres; primeiro os contratos cujo número começa com o digitado, do ano mais novo para o mais antigo, depois os que contêm o texto. O botão "Adicionar contrato" traz todas as escolas do contrato (só base Em andamento), com aviso de quantas entraram e Desfazer. Os resultados usam um estilo de item que aceita conteúdo (o `BotaoLink` só desenha texto).
+- **Como o modelo antigo de fórmulas, sem os defeitos:** remuneração pelo percentual do campo; meses do primeiro ao último, com total por ano; distribuição linear ou curva S por obra (com "Usar em todas"), e ajustes por mês em % do total ou R$; arredondamento no centavo com a diferença no último mês; resumo por dotação sem limite; só sai o que tem valor.
+- **Título automático:** uma obra, o nome dela; várias, "Cronograma SPOBRAS - Portaria X / Lote Y - N unidades".
+- **Planilha:** uma linha por obra (agrupar por lote foi recusado). Coluna Lote do tamanho do conteúdo, altura igual pela linha mais alta, cabeçalho azul-marinho com letra branca, TOTAL destacado, totais por ano com fundo leve, paisagem com uma página de largura.
+- **Tela:** valor formatado enquanto digita (R$ fixo ao lado); início livre, sem aviso de diferença da OS; obras em cartões de duas linhas; "Como fica" como miniatura da planilha.
+
+### 13.3 Bases "Em licitação" e "A licitar" (19/11/2026; abas próprias nas Configurações em 27/11/2026)
+
+- **Três bases que nunca se misturam:** Em andamento, Em licitação e A licitar. Cada uma com tabela própria no banco (migração 9), aba, colunas e conferência próprias nas Configurações da base. Aba renomeada ou coluna faltando avisa só daquela base, sem impedir a leitura das obras em andamento (`ImportadorLicitacoes`).
+- **Leitura:** as abas não são tabelas nomeadas; o cabeçalho é achado pelo nome das colunas (espaços no fim ignorados). Colunas em `FONTES.md`. `Processo` em A licitar é opcional.
+- **Não juntar pela escola:** a mesma escola aparece em mais de uma base e até mais de uma vez na mesma aba. A ficha mostra "Esta escola também está em: …" com atalho, sem juntar dados. O lote nunca é usado sozinho: cada grupo é **base + lote + modalidade**.
+- **"Contrato Receita" não é o contrato da obra:** é o contrato de receita com a SIURB. A ficha mostra "Contrato de receita: …" separado.
+- **Valores (regra confirmada nas fórmulas da planilha):** a coluna com os 10% é a outra × 1,1. O valor da obra é sempre a coluna **antes** dos 10% (`Valor do Contrato com ADM` em Em licitação, apesar do nome; `Valor do Contrato` em A licitar), e o cronograma soma a remuneração uma vez. A coluna com os 10% só confere: se não bater, a conferência avisa e o app não adivinha. A ficha mostra "Valor da obra" e "Com os 10% (recursos)".
+- **Onde aparecem:** Base (PC e celular, com seletor, filtros, ficha e selo por base), exportação com modelo por base e cronograma (obra sem datas pede início e término). Relatório fotográfico e resumo por contrato: só Em andamento.
+- **Vista "escola vwSGCOE":** só para ligar a mesma escola entre as bases (`idEmpreendimento`); a situação dela nunca sobrescreve a das abas. As abas de resumo são ignoradas.
+
+### 13.4 Celular: câmera, arquivos e leveza (18/11/2026)
+
+- **Carimbo nas fotos e endereço pelo GPS foram retirados do app** a pedido do usuário (18/11/2026).
+- **Regra de ouro das otimizações:** nada pode mexer no que guarda o trabalho. "Guardar também na galeria" continua e pode ser desligado; fechar o app não apaga nada; só "Novo relatório" apaga o rascunho; a foto original nunca é alterada. Só pode ser limpo o que o app refaz (miniaturas, preparadas, temporários; miniaturas sem uso há 30 dias saem).
+- **Testes de segurança dos arquivos** em toda otimização: hash das fotos e texto do rascunho antes e depois de fechar e reabrir, gerar, fechar no meio do preparo, limpar miniaturas e atualizar o app por cima.
+- **Leveza:** um APK por processador (64 e 32 bits, mesma chave e pacote, instala por cima); fonte do relatório reduzida às letras aceitas pelo `TextoMedido`, com o nome "SPOBRAS Relatorio" exigido pela licença; 1 ou 2 fotos preparadas por vez em celular com pouca memória (até 4 nos outros); foto lida já reduzida e preparada uma vez só. Corte de código fica de fora (quebraria Excel e PDF sem aviso).
+- **Câmera com fotos seguidas:** a foto entra na lista no toque, com a imagem do visor e "Salvando…"; contador "Salvando N…" e "✓ Salvas" na câmera; os toques não esperam (espera só com 6 salvando, 3 em celular com pouca memória). Enquanto salva, a foto não gira, não move e não recebe legenda. Falha deixa a foto com borda vermelha e "Não salva · toque" (Tentar de novo ou Tirar da lista); nunca some sem aviso. Gerar espera as fotos terminarem. O lugar reservado só existe na memória: não sobra foto fantasma ao reabrir.
+
+### 13.5 PDF para Excel (04/12/2026)
+
+`TabelaPdf.Ler` lê página por página e `GravadorTabela` grava a planilha. Estudado como fazem Adobe (exportar para Excel), ABBYY (áreas de texto e tabela), Camelot e Tabula (com linhas e sem linhas).
+
+- **Três caminhos por página:**
+  1. **Com grade** (linhas desenhadas): as células vêm da grade. A palavra fica na célula onde **começa**, então um valor escrito por cima do traço não se parte.
+  2. **Sem grade:** análise do alinhamento, abaixo.
+  3. **Escaneada:** OCR (quando houver), com as posições convertidas de pixels para pontos (pela largura da imagem na página), e a mesma análise do alinhamento.
+- **Desenho técnico (planta, prancha) fica de fora com aviso:** grade com mais de 100 colunas, ou mais de 400 células com menos de 5% preenchidas, ou mais de 50 colunas pelo alinhamento. PDF só de desenho dá a mensagem "só tem desenho técnico".
+- **Página sem grade, texto e tabela separados:**
+  - **Cortes de coluna** pela cobertura vertical, contando só as linhas com vão largo (espaço maior que 1,2 vez a letra). Parágrafo não entra na conta, senão esconderia a tabela no meio do texto. Um corte só vale se pelo menos 2 linhas o usam (texto dos dois lados, nada atravessando), então uma linha sozinha (rodapé) não cria coluna.
+  - **Linha de tabela:** tem vão largo, palavras em 2 ou mais colunas e nenhuma atravessando um corte. Espaço comum que cai por acaso sobre um corte não conta.
+  - **Linha sozinha entre linhas de tabela** (nome que quebrou, total só com o valor) continua na tabela.
+  - **O resto é texto:** linhas seguidas viram um parágrafo numa célula da largura da página, com quebra de linha (`wrapText`) e alinhado em cima. Juntam se têm o mesmo tamanho de letra, espaçamento coerente, mesma margem ou recuo de primeira linha, não começam com tópico ou número de lista e a primeira palavra da seguinte não caberia na linha de cima. Hífen no fim da linha junta a palavra sem espaço. Negrito diferente só separa quando uma linha é toda negrito e a outra não tem nenhum.
+- **Formatação mantida sem grade:** negrito (por trechos, em texto rico no Excel), tamanho, cor e alinhamento (pela margem do texto; em página com menos de 4 linhas, pela folha; linha que começa junto da vizinha fica à esquerda).
+- **Altura:** a maior entre as linhas do PDF e a estimativa do Excel (caracteres × tamanho × 0,5 / largura). Parágrafo com mais de 25 linhas vai em pedaços. Nenhuma linha passa de 409 pontos, o máximo do Excel (inclusive a linha alta de foto na grade).
+- **Espaços e páginas:** vão maior que a letra vira linha em branco (`Espaco`, que não sai em `Linhas` do resultado). Quebra de página na planilha (`rowBreaks`) entre páginas do PDF quando há texto (`QuebrasDePagina`).
+- **Texto:** ligaduras (ﬀ, ﬁ, ﬂ, ﬃ, ﬄ, ﬅ, ﬆ) viram letras comuns e o hífen invisível sai (`TextoPdf.Normalizar`), em PDF e em OCR. Cor em padrão (`PatternColor`) é ignorada sem erro.
+- **Avisos na tela (`PdfVm`):** páginas de texto que saíram em parágrafos, páginas lidas pelo alinhamento ("confira") e páginas de desenho que ficaram de fora.
+- **Testes:** `PdfParaExcelTextoTests` com PDFs sintéticos: ofício (cabeçalho centralizado e negrito, parágrafos, negrito no meio, lista, assinatura, rodapé cinza, página 2 só com rodapé), tabela sem grade no meio do texto, assinaturas lado a lado, prancha, valor sobre o traço da grade, OCR em pixels, ligaduras, estresse (200 páginas com `SPOBRAS_ESTRESSE=1`) e a planilha validada pelo `OpenXmlValidator`.
+- **Falta (plano do PDF, seção 9):** escolher na tela "só as tabelas" ou "página como está", marcar a área à mão e imagens.

@@ -190,7 +190,7 @@ public sealed class BancoApp
         alter table Medicao add column protocolo text null;
         """,
 
-        // 9: obras sem contrato, cada base na sua tabela (abas "Em licitação" e "A Licitar"; docs/PLANO_LICITACOES.md)
+        // 9: obras sem contrato, cada base na sua tabela (abas "Em licitação" e "A Licitar"; docs/ARQUITETURA.md, secao 13.3)
         """
         create table ObraLicitacao (
             id integer primary key,

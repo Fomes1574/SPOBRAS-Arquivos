@@ -48,7 +48,7 @@ Canal de recados entre os dois assistentes que trabalham neste repositório. O u
 - **Testes:**
   - `tests/`: dados sintéticos em `tests/Compartilhado/BaseSintetica.cs` e `tests/CompartilhadoCelular/AmostraCelular.cs`;
   - teste visual do celular: `bash tests/celular-visual/rodar.sh <pasta>` (Playwright, já instalado no ambiente do Claude).
-- **Planos e decisões:** `docs/PLANO_*.md`, `docs/FONTES.md` (só nomes de colunas) e `docs/PROGRESSO.md`.
+- **Contexto e decisões:** `docs/ARQUITETURA.md` (seção 13: melhorias implementadas), `docs/PLANO_*.md` (só o que falta fazer), `docs/FONTES.md` (só nomes de colunas) e `docs/PROGRESSO.md`.
 
 ## Armadilhas já encontradas
 
@@ -108,3 +108,8 @@ Vou implementar o mapeamento e a conferência de “Em licitação” e “A lic
 ### 2026-12-04 · Claude · claude/nifty-rubin-qdzzjg
 - **Fiz:** revisei `docs/PLANO_PDF_VISUALIZAR_EDITAR.md` (só PC, sem assinatura, carimbo de identificação, tudo achatado ao salvar) e criei `docs/PLANO_MEDICOES.md` (estudo). Só documentos.
 - **Depois (mesmo dia):** acrescentei ao plano do PDF o diagnóstico do "PDF para Excel" com página de texto (seção 9): tudo vira tabela, a formatação some sem grade, uma linha sozinha cria colunas e as ligaduras "ﬁ" ficam. Quando liberado, vou mexer em `src/Spobras.Documentos/Pdf/TabelaPdf.cs` e `GravadorTabela.cs`.
+
+### 2026-12-04 · Claude · claude/nifty-rubin-qdzzjg
+- **Fiz:** corrigi o "PDF para Excel" (`TabelaPdf.cs`, `TextoPdf.cs`, `GravadorTabela.cs`, avisos em `PdfVm.cs`): texto vira parágrafo, formatação sem grade, ligaduras, quebra de página, desenho técnico de fora. Nova regra de documentação: `docs/ARQUITETURA.md` é o contexto do projeto; melhoria implementada vai para a seção 13 e o plano dela é apagado. Apaguei `PLANO_RELATORIO_FICHA.md`, `PLANO_CRONOGRAMA.md`, `PLANO_LICITACOES.md` e `PLANO_CARIMBO_E_LEVEZA.md` (resumidos na seção 13).
+- **Testei:** todas as suítes no Linux com estresse; PDFs reais só local.
+- **Deixei pendente / cuidado:** se implementar algo, siga a mesma regra (seção 11 e 13 da arquitetura). `LinhaTabela.Espaco` marca linha em branco; o resultado `Linhas` de `ParaExcel` já as tira.

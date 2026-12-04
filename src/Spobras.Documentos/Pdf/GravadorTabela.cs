@@ -9,7 +9,8 @@ namespace Spobras.Documentos.Pdf;
 /// Grava a tabela lida do PDF numa planilha parecida com o PDF: mesmas colunas e larguras, alturas de linha,
 /// mesclas, negrito, tamanho e cor da letra, fundos, grade e alinhamento. Valores em reais viram numero em
 /// formato contabil, datas viram data; codigos, SEI e dotacoes ficam como texto (nao perdem zeros nem digitos).
-/// So a tabela: sem colunas de pagina e linha, sem logo e sem aba extra.
+/// Texto corrido (pagina de oficio, despacho) sai em paragrafos com quebra de linha, negrito so onde havia, e a
+/// planilha quebra a pagina onde o PDF quebrava. Sem colunas de pagina e linha, sem logo e sem aba extra.
 /// </summary>
 public static class GravadorTabela
 {
@@ -17,7 +18,7 @@ public static class GravadorTabela
 
     private const int FmtContabil = 164, FmtNumero = 165, FmtData = 166, FmtTexto = 49;
 
-    private sealed record Estilo(bool Negrito, double Fonte, string? Cor, string? Fundo, AlinhamentoCelula? Alinhamento, bool Borda, int Formato, bool Quebra);
+    private sealed record Estilo(bool Negrito, double Fonte, string? Cor, string? Fundo, AlinhamentoCelula? Alinhamento, bool Borda, int Formato, bool Quebra, bool Topo = false);
 
     public static void Gravar(TabelaLida tabela, string caminho)
     {
@@ -85,7 +86,7 @@ public static class GravadorTabela
             var linha = tabela.Linhas[i];
             int r = i + 1;
             bool varias = linha.Celulas.Any(c => c?.Texto.Contains('\n') == true);
-            xml.Append(CultureInfo.InvariantCulture, $"""<row r="{r}" ht="{Math.Max(10, linha.Altura):0.##}" customHeight="1">""");
+            xml.Append(CultureInfo.InvariantCulture, $"""<row r="{r}" ht="{Math.Clamp(linha.Altura, 10, 409):0.##}" customHeight="1">""");
             for (int j = 0; j < colunas; j++)
             {
                 var celula = linha.Celulas[j];
@@ -97,7 +98,7 @@ public static class GravadorTabela
                 var (valor, formato) = Converter(celula.Texto);
                 var estilo = new Estilo(celula.Negrito, celula.Fonte, celula.Cor, celula.Fundo,
                     formato is FmtContabil or FmtNumero ? (formato == FmtContabil ? null : AlinhamentoCelula.Direita) : celula.Alinhamento,
-                    celula.Borda, formato, varias);
+                    celula.Borda, formato, varias || celula.Quebrar, celula.Topo);
                 int s = IdDoEstilo(estilo);
                 string referencia = Ref(r, j + 1);
                 switch (valor)
@@ -107,6 +108,16 @@ public static class GravadorTabela
                         break;
                     case DateOnly data:
                         xml.Append(CultureInfo.InvariantCulture, $"""<c r="{referencia}" s="{s}"><v>{data.ToDateTime(TimeOnly.MinValue).ToOADate()}</v></c>""");
+                        break;
+                    case string { Length: > 0 } t when celula.Trechos is { Count: > 1 } trechos:
+                        xml.Append(CultureInfo.InvariantCulture, $"""<c r="{referencia}" s="{s}" t="inlineStr"><is>""");
+                        foreach (var trecho in trechos.Where(x => x.Texto.Length > 0))
+                        {
+                            xml.Append(CultureInfo.InvariantCulture,
+                                $"""<r><rPr>{(trecho.Negrito ? "<b/>" : "")}<sz val="{Math.Max(6, celula.Fonte):0.#}"/><color rgb="FF{celula.Cor ?? "000000"}"/><rFont val="Calibri"/><family val="2"/></rPr><t xml:space="preserve">{Xml(trecho.Texto)}</t></r>""");
+                        }
+
+                        xml.Append("</is></c>");
                         break;
                     case string { Length: > 0 } t:
                         xml.Append(CultureInfo.InvariantCulture, $"""<c r="{referencia}" s="{s}" t="inlineStr"><is><t xml:space="preserve">{Xml(t)}</t></is></c>""");
@@ -150,6 +161,19 @@ public static class GravadorTabela
 
         xml.Append("""<printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>""");
         xml.Append(CultureInfo.InvariantCulture, $"""<pageSetup paperSize="9" orientation="{(tabela.Paisagem ? "landscape" : "portrait")}" fitToWidth="1" fitToHeight="0"/>""");
+        var quebras = tabela.QuebrasDePagina.Where(q => q > 0 && q < tabela.Linhas.Count).Distinct().Order().ToList();
+        if (quebras.Count > 0)
+        {
+            // brk id = ultima linha da pagina (a quebra fica embaixo dela).
+            xml.Append(CultureInfo.InvariantCulture, $"""<rowBreaks count="{quebras.Count}" manualBreakCount="{quebras.Count}">""");
+            foreach (int q in quebras)
+            {
+                xml.Append(CultureInfo.InvariantCulture, $"""<brk id="{q}" max="16383" man="1"/>""");
+            }
+
+            xml.Append("</rowBreaks>");
+        }
+
         // Codigos (NE, SEI, codigo da escola) sao texto de proposito: sem o aviso verde de "numero como texto".
         xml.Append(CultureInfo.InvariantCulture, $"""<ignoredErrors><ignoredError sqref="A1:{Letras(Math.Max(1, colunas))}{Math.Max(1, tabela.Linhas.Count)}" numberStoredAsText="1"/></ignoredErrors>""");
         xml.Append("</worksheet>");
@@ -205,7 +229,7 @@ public static class GravadorTabela
                 _ => " ",
             };
             xfs.Append(CultureInfo.InvariantCulture,
-                $"""<xf numFmtId="{e.Formato}" fontId="{idFonte}" fillId="{idFundo}" borderId="{(e.Borda ? 1 : 0)}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment{horizontal}vertical="center"{(e.Quebra ? " wrapText=\"1\"" : "")}/></xf>""");
+                $"""<xf numFmtId="{e.Formato}" fontId="{idFonte}" fillId="{idFundo}" borderId="{(e.Borda ? 1 : 0)}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment{horizontal}vertical="{(e.Topo ? "top" : "center")}"{(e.Quebra ? " wrapText=\"1\"" : "")}/></xf>""");
         }
 
         const string borda = """<border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border>""";

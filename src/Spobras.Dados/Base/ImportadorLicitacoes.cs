@@ -9,7 +9,7 @@ public sealed record PrevistasLidas(IReadOnlyList<ObraPrevista>? Obras, IReadOnl
 /// <summary>
 /// Le as abas "Em licitação" e "A Licitar" da mestra. Nao sao tabelas nomeadas: o cabecalho e achado pelo nome das
 /// colunas (sem acento, caixa e espacos nas pontas), nas primeiras 30 linhas. Aba ou coluna que falta so gera aviso daquela
-/// base; a leitura das obras em andamento nunca e impedida por elas (docs/PLANO_LICITACOES.md).
+/// base; a leitura das obras em andamento nunca e impedida por elas (docs/ARQUITETURA.md, secao 13.3).
 /// </summary>
 public static class ImportadorLicitacoes
 {

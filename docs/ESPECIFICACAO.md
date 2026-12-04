@@ -193,7 +193,7 @@ Manter como referência o Relatório CEU Jardim Paulistano. O protótipo anterio
 
 #### Dados
 
-Dois modelos no mesmo rascunho (decisão de 27/11/2026, ver `PLANO_RELATORIO_FICHA.md`):
+Dois modelos no mesmo rascunho (decisão de 27/11/2026, ver `ARQUITETURA.md`, seção 13.1):
 - **Relatório fotográfico:** cabeçalho repetido em todas as páginas (logo SPOBRAS, RELATÓRIO FOTOGRÁFICO, SÃO PAULO OBRAS - SPOBRAS, data e os campos preenchidos), omitindo campos variáveis vazios.
 - **Ficha da obra + fotos:** na primeira página, a ficha "Relatório de Vistoria" (escola em destaque, dados em 2 colunas com a foto de abertura ou 3 sem ela, objeto do contrato, observações da vistoria formatadas e a tabela de Itens); nas páginas de fotos, só uma linha de cabeçalho com o título "Relatório fotográfico". A ficha continua na página seguinte se o texto passar.
 - Rodapé de todas as páginas: "Escola · data" e "Página X de Y".
