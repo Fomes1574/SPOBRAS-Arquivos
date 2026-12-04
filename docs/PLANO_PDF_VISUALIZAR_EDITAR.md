@@ -8,7 +8,10 @@ Fase de planejamento. Nada implementado. Revisão de 04/12/2026, com as resposta
 - **Sem assinatura no app.** No lugar, um **carimbo de identificação** posicionável, para a pessoa assinar por cima (seção 7).
 - **Ao salvar, tudo fica fixo na página, como impresso** (achatado). Não sobram comentários editáveis.
 - **Todo tipo de PDF:** sem padrão de origem, tamanho ou forma; o app não pode supor nenhum.
-- **Edição do texto já escrito:** fora do plano (o usuário não se opôs; confirmar na seção 10).
+- **Edição do texto já escrito:** fora do plano (confirmado). Fica só a correção por cima, com aviso.
+- **Carimbo:** só nome, cargo e número do documento, todos opcionais; o que estiver vazio não aparece.
+- **Páginas em branco:** o app só marca para revisar; nunca apaga sozinho.
+- **PDF para Excel:** precisa melhorar (seção 9).
 
 ## 2. O que o Adobe Acrobat oferece (estudo)
 
@@ -93,7 +96,7 @@ Um quadro com linhas que o usuário preenche e posiciona na página, para assina
 └──────────────────────────┘
 ```
 
-- **Linhas livres:** nome, cargo e documento. O rótulo do documento é livre (CREA, CPF, RF, matrícula, OAB…) e pode ficar vazio. Linha vazia não aparece (regra do projeto inteiro).
+- **Três linhas, todas opcionais:** nome, cargo e número do documento. O rótulo do número é livre (CREA, CPF, RF…) ou nenhum. Linha vazia não aparece, nem deixa espaço (regra do projeto inteiro). Sem nenhuma linha, sobra só o espaço de assinar.
 - **Meus carimbos:** salvar vários modelos (por exemplo, "Fiscal" e "Engenheiro") e escolher na hora.
 - **Formato:**
   - com ou sem moldura;
@@ -117,7 +120,7 @@ Sétima opção na tela PDF, com a prévia grande, a barra de ferramentas em cim
 - girar 90° e 180°, na página ou na seleção;
 - inverter a ordem de todas ou só da seleção;
 - apagar, duplicar e extrair;
-- "procurar páginas em branco": marca as quase vazias para revisar e apagar, sem apagar sozinho;
+- "procurar páginas em branco": marca as quase vazias (só rodapé ou uma linha) para você revisar e apagar; nunca apaga sozinho;
 - inserir página em branco, outro PDF ou fotos.
 
 **Por cima da página (achatado ao salvar):**
@@ -130,22 +133,73 @@ Sétima opção na tela PDF, com a prévia grande, a barra de ferramentas em cim
 
 **Formulários:** preencher campos e mover ou redimensionar os existentes. Ao salvar, também ficam fixos.
 
-## 9. Ordem sugerida
+## 9. PDF para Excel: o que deu errado e como melhorar
+
+### 9.1 O caso
+
+Um despacho do SEI (2 páginas de texto corrido, com cabeçalho centralizado e em negrito, logo, selo e rodapé) virou planilha. Analisado aqui, sem versionar.
+
+O que saiu:
+- **Cada linha do PDF virou uma linha da planilha.** Os parágrafos ficaram partidos no meio da frase, onde o PDF quebrava a linha.
+- **A formatação sumiu:** tudo em letra 11, sem negrito e alinhado à esquerda (no PDF o cabeçalho é centralizado e em negrito).
+- **As células são mescladas em duas colunas estreitas (A e B) sem quebra de linha,** então o texto passa da borda ou é cortado.
+- **O rodapé saiu diferente em cada página:** numa página numa célula só, na outra partido em duas colunas.
+- **"fi" e "fl" como uma letra só:** saíram como "ﬁrmado" e "Veriﬁca-se". Quem procura "firmado" no Excel não acha.
+- **Logo, selo do SEI, espaços e a separação entre as páginas se perderam.**
+
+### 9.2 Causas (no código atual, `TabelaPdf.cs`)
+
+1. **Tudo é tratado como tabela.** Não existe a ideia de "página de texto": página sem grade vai para a leitura de colunas pelo alinhamento, que põe cada linha visual numa linha da planilha.
+2. **Na página sem grade, a formatação é jogada fora.** A leitura com grade guarda negrito, tamanho, cor e alinhamento, mas a leitura pelo alinhamento cria a célula só com o texto.
+3. **Uma linha sozinha cria colunas.** O rodapé da página 2 tem um vão grande no meio e, por ser a única linha da página, esse vão virou um corte de coluna.
+4. **Ligaduras não são desfeitas:** o PDF guarda "fi" como um caractere só (U+FB01), e o app copia como está.
+5. **Larguras e altura:** as colunas saem com a largura dos vãos, não do texto, e as células mescladas não quebram linha.
+6. **Imagens e páginas:** imagens não entram e não há quebra de página entre as páginas do PDF.
+
+### 9.3 Como outros programas fazem
+
+- **Adobe Acrobat (exportar para Excel):** escolhe uma planilha por tabela, por página ou para o documento todo, e define separador decimal e de milhar. Tenta manter texto e formatação.
+- **ABBYY FineReader:** analisa a página em **áreas** (texto, tabela, imagem) antes de converter. Tem a opção **"ignorar o texto fora das tabelas"** e "uma planilha por página".
+- **Camelot e Tabula (só tabelas):** dois modos, **"com linhas"** (pela grade) e **"sem linhas"** (pelos espaços). A pessoa pode marcar a área da tabela e onde ficam as colunas. Texto fora da tabela é ignorado.
+- **Ponto em comum:** primeiro separar o que é tabela do que é texto, e deixar a pessoa escolher o que quer na planilha.
+
+### 9.4 Proposta
+
+1. **Separar texto de tabela:**
+   - Por página e por área: grade de linhas, ou colunas que se repetem em várias linhas seguidas, é **tabela**; o resto é **texto**.
+   - Um corte de coluna só vale se pelo menos 3 linhas seguidas o respeitarem (resolve o rodapé partido).
+2. **Escolha na tela, com prévia:**
+
+   | Opção | O que faz |
+   |---|---|
+   | **Só as tabelas** (padrão quando o PDF tem tabela) | O texto em volta fica de fora ou vai para uma aba "Texto", à escolha. |
+   | **Página como está** (padrão quando não há tabela) | O texto sai em blocos, com a largura da página e quebra de linha. Os parágrafos são refeitos, e o negrito, o tamanho e o alinhamento são mantidos. Há quebra de página entre as páginas do PDF. Imagens, só se marcado. |
+   | **Uma aba por página** ou **tudo numa aba** | Como no Adobe e no ABBYY. |
+
+3. **Refazer parágrafos:** linhas seguidas com a mesma margem e o mesmo espaçamento, sem linha em branco entre elas, viram um parágrafo só, e a palavra partida com hífen no fim da linha volta inteira. Título, assinatura e rodapé (centralizados ou isolados) ficam como estão.
+4. **Manter a formatação também sem grade:** negrito (pelo nome da fonte), tamanho, cor e alinhamento (comparando o centro da linha com o centro da página).
+5. **Desfazer ligaduras:** "ﬁ", "ﬂ", "ﬀ", "ﬃ", "ﬄ" viram letras normais. Só esses caracteres; o resto do texto não muda.
+6. **Aviso honesto:** se o PDF não tem nenhuma tabela, a tela avisa: "Este PDF é só texto. No Excel ele fica como texto em blocos; para editar como documento, o Word é melhor." Converter para Word fica como ideia futura (seção 11).
+7. **Marcar a área à mão (depois):** na prévia, arrastar um retângulo em volta da tabela e, se precisar, onde ficam as colunas, como no Tabula. Serve para os casos difíceis.
+8. **Testes:** PDFs sintéticos com as mesmas características: ofício com cabeçalho centralizado e negrito, parágrafos longos, ligaduras, rodapé com vão, página quase em branco, tabela no meio do texto. Conferir que o texto e os números não se perdem e que a planilha abre sem reparo.
+
+## 10. Ordem sugerida
 
 1. **Prova (sem tela):**
    - desenhar com o leitor do Windows e com o PDFium os tipos da seção 3;
    - gravar texto, carimbo, giro e reordenação com o PDFsharp (já no app);
    - conferir no Adobe e no navegador.
    Os PDFs reais ficam só na análise; os testes usam PDFs sintéticos com as mesmas características (escaneado, A1 misturado com A4, página girada, página quase em branco).
-2. **Visualizar** nas ferramentas atuais.
-3. **Editar · páginas.**
-4. **Editar · por cima e carimbo.**
-5. **Editar · formulários.**
+2. **PDF para Excel** (seção 9): corrige uma ferramenta que já existe, então pode vir antes. A prévia com marcação de área entra depois da etapa 3.
+3. **Visualizar** nas ferramentas atuais.
+4. **Editar · páginas.**
+5. **Editar · por cima e carimbo.**
+6. **Editar · formulários.**
 
 Cada etapa: testes de unidade e estresse (PDF de 500 páginas e de 40 MB), testes de tela no CI, beta tester e `PROGRESSO.md`.
 
-## 10. Perguntas abertas
+## 11. Perguntas abertas
 
-1. Confirma que editar o texto já escrito fica fora (só a correção por cima, com aviso)?
-2. O carimbo precisa de mais alguma linha fixa, como órgão ou unidade, ou nome, cargo e documento bastam?
-3. Página quase em branco: só marcar para você revisar (sugestão) ou apagar direto com Desfazer?
+1. **PDF para Excel:** o padrão "só as tabelas" quando há tabela e "página como está" quando não há, como na seção 9.4, está bom?
+2. **Imagens (logo, selo, fotos):** devem entrar no Excel ou basta o texto?
+3. **Converter PDF para Word:** interessa como ideia futura, para documentos de texto como despachos e ofícios?

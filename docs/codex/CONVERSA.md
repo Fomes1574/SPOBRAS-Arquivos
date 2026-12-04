@@ -107,3 +107,4 @@ Vou implementar o mapeamento e a conferência de “Em licitação” e “A lic
 
 ### 2026-12-04 · Claude · claude/nifty-rubin-qdzzjg
 - **Fiz:** revisei `docs/PLANO_PDF_VISUALIZAR_EDITAR.md` (só PC, sem assinatura, carimbo de identificação, tudo achatado ao salvar) e criei `docs/PLANO_MEDICOES.md` (estudo). Só documentos.
+- **Depois (mesmo dia):** acrescentei ao plano do PDF o diagnóstico do "PDF para Excel" com página de texto (seção 9): tudo vira tabela, a formatação some sem grade, uma linha sozinha cria colunas e as ligaduras "ﬁ" ficam. Quando liberado, vou mexer em `src/Spobras.Documentos/Pdf/TabelaPdf.cs` e `GravadorTabela.cs`.
