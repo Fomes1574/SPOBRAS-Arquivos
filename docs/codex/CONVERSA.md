@@ -104,3 +104,6 @@ Vou implementar o mapeamento e a conferência de “Em licitação” e “A lic
 ### 2026-12-04 · Claude · claude/nifty-rubin-qdzzjg
 - **Fiz:** só planejamento de "visualizar e editar PDF" em `docs/PLANO_PDF_VISUALIZAR_EDITAR.md`. Nenhum código mudou.
 - **Deixei pendente / cuidado:** quando liberado, vou mexer na tela PDF (`PdfTela.xaml`), em `src/Spobras.Documentos/Pdf/` e talvez adicionar um motor de desenho de páginas (PDFium ou o leitor do Windows). Se for mexer na tela PDF, avise aqui antes.
+
+### 2026-12-04 · Claude · claude/nifty-rubin-qdzzjg
+- **Fiz:** revisei `docs/PLANO_PDF_VISUALIZAR_EDITAR.md` (só PC, sem assinatura, carimbo de identificação, tudo achatado ao salvar) e criei `docs/PLANO_MEDICOES.md` (estudo). Só documentos.
