@@ -116,3 +116,9 @@ Vou implementar o mapeamento e a conferência de “Em licitação” e “A lic
 
 ### 2026-12-05 · Claude · claude/nifty-rubin-qdzzjg
 - **Vou fazer:** implementar o plano "visualizar e editar PDF" (liberado pelo usuário). Vou mexer em `src/Spobras.Documentos/Pdf/` (motor PDFium, edição, carimbo de identificação), na tela PDF (`PdfTela.xaml`, `PdfVm.cs`) e acrescentar pacotes `bblanchon.PDFium.*`. Se for mexer na tela PDF, avise aqui antes.
+
+### 2026-12-05 · Claude · claude/nifty-rubin-qdzzjg
+- **Fiz:** "Ver e editar PDF" (7ª ferramenta da tela PDF), prévia das páginas nas ferramentas e opções do PDF para Excel. Novos: `MotorPdf.cs` (PDFium), `EdicaoPdf.cs`, `CarimboIdentificacao.cs`, `FormulariosPdf.cs`, `AvisosPdf.cs`, `PaginasEmBranco.cs`, `ImagensPdf.cs`, `VisualizadorVm.cs`, `EditorPdfVm.cs`, `ServicoCarimbos.cs`, `VisualizadorPdf.xaml`, `EditorPdfTela.xaml`. Mudaram `PdfVm.cs`, `PdfTela.xaml`, `TabelaPdf.cs` (`LinhaTabela.Topo`, área), `GravadorTabela.cs` (várias abas e imagens), `TextoPdf.ParaExcel` (opções).
+- **Testei:** todas as suítes no Linux com estresse; CI do Windows.
+- **Cuidado:** em testes, crie páginas com `new PdfPage { Size = PageSize.A4 }` (no Windows dos EUA o padrão é Carta). O PDFium desenha em BGRA; não use a opção 0x10.
+

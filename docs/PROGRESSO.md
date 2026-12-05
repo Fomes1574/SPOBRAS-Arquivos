@@ -1,5 +1,12 @@
 # Progresso
 
+## Ver e editar PDF, prévia nas ferramentas e opções do PDF para Excel (05/12/2026)
+
+- **Feito (só PC):** nova ferramenta "Ver e editar PDF" na tela PDF (páginas, texto e marcas por cima, formas, imagem, corrigir trecho, carimbo de identificação com "Meus carimbos", formulários, Desfazer/Refazer, prévia antes de salvar, cópia "(editado)"); prévia das páginas nas outras ferramentas (Separar clicando nas páginas; "Ver como fica" em Logo e numeração e em Reduzir); PDF para Excel com "só as tabelas", uma aba por página, imagens no lugar e área marcada à mão. Detalhes em `ARQUITETURA.md`, seção 13.6. O plano `PLANO_PDF_VISUALIZAR_EDITAR.md` foi apagado.
+- **Corrigido no caminho:** a página desenhada saía com vermelho e azul trocados (opção do PDFium); testes passaram a fixar A4.
+- **Testes:** todas as suítes no Linux (com estresse) e CI do Windows com as telas novas fotografadas.
+- **Ideia futura:** converter PDF para Word.
+
 ## PDF para Excel: texto corrido, formatação e desenho técnico (04/12/2026)
 
 - **Problema (PDFs reais do usuário, analisados fora do repositório):** um despacho de texto virou uma linha da planilha por linha do PDF, sem negrito nem alinhamento, com colunas falsas e "ﬁ" no lugar de "fi". Num cronograma, um valor escrito por cima do traço da grade saiu partido; pranchas de projeto viravam centenas de colunas; uma cor em padrão derrubava a leitura.
