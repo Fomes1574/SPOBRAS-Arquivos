@@ -125,6 +125,9 @@ public sealed record EdicaoPdf(IReadOnlyList<PaginaEdicao> Paginas)
 /// <summary>Grava a edicao num PDF novo, com tudo fixo na pagina (achatado). Nunca sobrescreve nem altera a origem.</summary>
 public static class EditorPdf
 {
+    /// <summary>Use como pagina de um item para repeti-lo em todas as paginas, no mesmo lugar.</summary>
+    public const int TodasAsPaginas = -1;
+
     public static int Gravar(EdicaoPdf edicao, string saida, CancellationToken cancelamento = default)
     {
         if (edicao.Paginas.Count == 0)
@@ -170,7 +173,12 @@ public static class EditorPdf
                     nova.Elements.Remove("/Annots");
                 }
 
-                foreach (var grupo in edicao.Itens.GroupBy(i => i.Pagina))
+                // Pagina -1: o item vai em todas as paginas, no mesmo lugar (carimbo "em todas as paginas").
+                int totalDePaginas = doc.PageCount;
+                var itens = edicao.Itens.SelectMany(i => i.Pagina == TodasAsPaginas
+                    ? Enumerable.Range(0, totalDePaginas).Select(n => i with { Pagina = n })
+                    : [i]);
+                foreach (var grupo in itens.GroupBy(i => i.Pagina))
                 {
                     cancelamento.ThrowIfCancellationRequested();
                     if (grupo.Key < 0 || grupo.Key >= doc.PageCount)

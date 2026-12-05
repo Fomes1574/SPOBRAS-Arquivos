@@ -361,6 +361,87 @@ public class EdicaoPdfTests : IDisposable
         Assert.NotNull(Escuro(v, 0, 405, 841.89 - 445, 445, 841.89 - 405)); // a nota virou desenho da pagina
     }
 
+    /// <summary>Grupo de botoes de opcao "situacao" com as opcoes "Boa" (x 100) e "Ruim" (x 200), nenhuma escolhida.</summary>
+    private string ComOpcoes()
+    {
+        using var doc = new PdfDocument();
+        var p = doc.AddPage();
+        PdfDictionary Aparencia(string conteudo)
+        {
+            var ap = new PdfDictionary(doc);
+            ap.Elements.SetName("/Type", "/XObject");
+            ap.Elements.SetName("/Subtype", "/Form");
+            ap.Elements.SetRectangle("/BBox", new PdfRectangle(new XPoint(0, 0), new XPoint(15, 15)));
+            ap.CreateStream(System.Text.Encoding.ASCII.GetBytes(conteudo));
+            doc.Internals.AddObject(ap);
+            return ap;
+        }
+
+        var grupo = new PdfDictionary(doc);
+        grupo.Elements.SetName("/FT", "/Btn");
+        grupo.Elements.SetString("/T", "situacao");
+        grupo.Elements.SetInteger("/Ff", 1 << 15);
+        grupo.Elements.SetName("/V", "/Off");
+        doc.Internals.AddObject(grupo);
+        var filhos = new PdfArray(doc);
+        var anotacoes = new PdfArray(doc);
+        foreach (var (nome, x) in new[] { ("Boa", 100), ("Ruim", 200) })
+        {
+            var w = new PdfDictionary(doc);
+            w.Elements.SetName("/Type", "/Annot");
+            w.Elements.SetName("/Subtype", "/Widget");
+            w.Elements.SetRectangle("/Rect", new PdfRectangle(new XPoint(x, 600), new XPoint(x + 15, 615)));
+            w.Elements.SetInteger("/F", 4);
+            w.Elements.SetReference("/P", p);
+            w.Elements.SetName("/AS", "/Off");
+            var normal = new PdfDictionary(doc);
+            normal.Elements.SetReference("/" + nome, Aparencia("0 g 2 2 11 11 re f"));
+            normal.Elements.SetReference("/Off", Aparencia("0.7 G 0.5 0.5 14 14 re S"));
+            var aps = new PdfDictionary(doc);
+            aps.Elements["/N"] = normal;
+            w.Elements["/AP"] = aps;
+            doc.Internals.AddObject(w);
+            w.Elements.SetReference("/Parent", grupo);
+            filhos.Elements.Add(w.Reference!);
+            anotacoes.Elements.Add(w.Reference!);
+        }
+
+        grupo.Elements["/Kids"] = filhos;
+        p.Elements["/Annots"] = anotacoes;
+        var form = new PdfDictionary(doc);
+        var campos = new PdfArray(doc);
+        campos.Elements.Add(grupo.Reference!);
+        form.Elements["/Fields"] = campos;
+        doc.Internals.AddObject(form);
+        doc.Internals.Catalog.Elements.SetReference("/AcroForm", form);
+        string caminho = Em("opcoes.pdf");
+        doc.Save(caminho);
+        return caminho;
+    }
+
+    [Fact]
+    public void Botao_de_opcao_tem_um_lugar_por_opcao_e_escolher_liga_so_a_escolhida()
+    {
+        string origem = ComOpcoes();
+        var campos = FormulariosPdf.Ler(origem);
+
+        Assert.Equal(2, campos.Count);
+        Assert.All(campos, c => Assert.Equal(TipoCampo.Opcao, c.Tipo));
+        Assert.Equal(["Boa", "Ruim"], campos.Select(c => c.Opcoes.Single()));
+        Assert.All(campos, c => Assert.False(c.Marcado));
+
+        string saida = Em("opcoes-editado.pdf");
+        EditorPdf.Gravar(new EdicaoPdf([new PaginaEdicao { Arquivo = origem }])
+        {
+            Campos = [new CampoAlterado(origem, "situacao") { Valor = "Ruim" }],
+        }, saida);
+
+        Assert.Empty(FormulariosPdf.Ler(saida));
+        using var v = DocumentoVisualizado.Abrir(saida);
+        Assert.NotNull(Escuro(v, 0, 202, 841.89 - 613, 213, 841.89 - 602)); // Ruim ligada
+        Assert.Null(Escuro(v, 0, 102, 841.89 - 613, 113, 841.89 - 602)); // Boa desligada
+    }
+
     [Fact]
     public void Avisa_documento_oficial_sem_bloquear()
     {

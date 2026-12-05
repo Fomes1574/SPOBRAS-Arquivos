@@ -142,13 +142,23 @@ public static class FormulariosPdf
             var geo = Geometria.De(doc.Pages[pagina]);
             var (ax, ay) = geo.DoPdf(Math.Min(r.X1, r.X2), Math.Max(r.Y1, r.Y2));
             var (bx, by) = geo.DoPdf(Math.Max(r.X1, r.X2), Math.Min(r.Y1, r.Y2));
-            campos.Add(new CampoFormulario(nome, t.Value, valor, marcado, pagina,
-                new RetanguloPdf(Math.Min(ax, bx), Math.Min(ay, by), Math.Abs(bx - ax), Math.Abs(by - ay)), opcoes));
+            // Botao de opcao: cada lugar e uma opcao, com o nome do estado "ligado" da aparencia.
+            var opcoesDoLugar = t == TipoCampo.Opcao && Ligado(w) is { } ligado ? [ligado] : opcoes;
+            bool marcadoAqui = t == TipoCampo.Opcao ? opcoesDoLugar.Count > 0 && opcoesDoLugar[0] == valor : marcado;
+            campos.Add(new CampoFormulario(nome, t.Value, valor, marcadoAqui, pagina,
+                new RetanguloPdf(Math.Min(ax, bx), Math.Min(ay, by), Math.Abs(bx - ax), Math.Abs(by - ay)), opcoesDoLugar));
             if (t != TipoCampo.Opcao)
             {
                 break; // um lugar por campo; botoes de opcao tem um por opcao
             }
         }
+    }
+
+    /// <summary>Nome do estado "ligado" de uma caixa ou botao de opcao (a chave da aparencia que nao e /Off).</summary>
+    private static string? Ligado(PdfDictionary widget)
+    {
+        var normal = Dicionario(widget.Elements.GetDictionary("/AP")?.Elements["/N"]);
+        return normal?.Elements.Keys.Select(k => k.TrimStart('/')).FirstOrDefault(k => k != "Off");
     }
 
     private sealed class ChaveDoObjeto : IEqualityComparer<object>
@@ -220,6 +230,17 @@ public static class FormulariosPdf
                 if (a.Marcado is { } marcado && campo is PdfCheckBoxField caixa)
                 {
                     caixa.Checked = marcado;
+                }
+
+                if (a.Valor is { Length: > 0 } escolha && campo is PdfRadioButtonField)
+                {
+                    // Liga a opcao escolhida e desliga as outras (pela aparencia de cada lugar).
+                    campo.Elements.SetName("/V", "/" + escolha);
+                    var lugares = campo.Elements.GetArray("/Kids")?.Elements.Select(Dicionario).Where(k => k is not null).Select(k => k!).ToList() ?? [campo];
+                    foreach (var w in lugares)
+                    {
+                        w.Elements.SetName("/AS", Ligado(w) == escolha ? "/" + escolha : "/Off");
+                    }
                 }
 
                 if (a.Lugar is { } lugar)

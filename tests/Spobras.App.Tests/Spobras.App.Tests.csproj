@@ -20,6 +20,8 @@
     <!-- So para os testes rodarem em Linux; no Windows o SkiaSharp ja traz a parte nativa. -->
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="bblanchon.PDFium.Linux" />
+    <PackageReference Include="bblanchon.PDFium.Win32" />
     <ProjectReference Include="../../src/Spobras.Core/Spobras.Core.csproj" />
     <ProjectReference Include="../../src/Spobras.Celular.Telas/Spobras.Celular.Telas.csproj" />
     <ProjectReference Include="../../src/Spobras.Dados/Spobras.Dados.csproj" />
