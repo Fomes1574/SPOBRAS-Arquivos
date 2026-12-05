@@ -19,7 +19,7 @@ public class MotorPdfTests : IDisposable
         FontesPdf.Garantir();
         var fonte = new XFont(FontesPdf.FamiliaDoRelatorio, 12);
         using var doc = new PdfDocument();
-        var a4 = doc.AddPage();
+        var a4 = doc.AddPage(new PdfPage { Size = PdfSharp.PageSize.A4 });
         using (var g = XGraphics.FromPdfPage(a4))
         {
             for (int i = 0; i < 40; i++)
@@ -28,7 +28,7 @@ public class MotorPdfTests : IDisposable
             }
         }
 
-        var a1 = doc.AddPage();
+        var a1 = doc.AddPage(new PdfPage { Size = PdfSharp.PageSize.A4 });
         a1.Width = XUnit.FromPoint(2384);
         a1.Height = XUnit.FromPoint(1684);
         using (var g = XGraphics.FromPdfPage(a1))
@@ -37,20 +37,20 @@ public class MotorPdfTests : IDisposable
             g.DrawString("PRANCHA 01", fonte, XBrushes.Black, 2100, 1600);
         }
 
-        var girada = doc.AddPage();
+        var girada = doc.AddPage(new PdfPage { Size = PdfSharp.PageSize.A4 });
         girada.Rotate = 90;
         using (var g = XGraphics.FromPdfPage(girada))
         {
             g.DrawString("Página girada", fonte, XBrushes.Black, 50, 60);
         }
 
-        var rodape = doc.AddPage();
+        var rodape = doc.AddPage(new PdfPage { Size = PdfSharp.PageSize.A4 });
         using (var g = XGraphics.FromPdfPage(rodape))
         {
             g.DrawString("Documento 001/EX/2024 / pg. 4", new XFont(FontesPdf.FamiliaDoRelatorio, 8), XBrushes.Black, 220, 810);
         }
 
-        doc.AddPage();
+        doc.AddPage(new PdfPage { Size = PdfSharp.PageSize.A4 });
         string caminho = Em("misto.pdf");
         doc.Save(caminho);
         return caminho;
@@ -143,7 +143,7 @@ public class MotorPdfTests : IDisposable
         string protegido = Em("senha.pdf");
         using (var doc = new PdfDocument())
         {
-            doc.AddPage();
+            doc.AddPage(new PdfPage { Size = PdfSharp.PageSize.A4 });
             doc.SecuritySettings.UserPassword = "segredo";
             doc.SecuritySettings.OwnerPassword = "dono";
             doc.Save(protegido);

@@ -62,6 +62,9 @@ public sealed record LinhaTabela(int Pagina, double Altura, IReadOnlyList<Celula
 
     /// <summary>Linha em branco que repete um espaco maior do PDF (entre paragrafos, antes da assinatura).</summary>
     public bool Espaco { get; init; }
+
+    /// <summary>Distancia (pontos) do alto da pagina ate o alto da linha, quando conhecida. Serve para pôr as imagens no lugar.</summary>
+    public double? Topo { get; init; }
 }
 
 public sealed record TabelaLida(
@@ -83,7 +86,16 @@ public sealed record TabelaLida(
 
     /// <summary>Paginas que sao desenho (planta, prancha de projeto): ficam de fora da planilha, com aviso.</summary>
     public IReadOnlyList<int> PaginasDeDesenho { get; init; } = [];
+
+    /// <summary>Imagens do PDF (logo, selo, foto) para ir no mesmo lugar da planilha.</summary>
+    public IReadOnlyList<ImagemPdf> Imagens { get; init; } = [];
 }
+
+/// <summary>Imagem recortada da pagina (PNG), com o lugar dela em pontos (origem no alto a esquerda).</summary>
+public sealed record ImagemPdf(int Pagina, double Esquerda, double Topo, double Largura, double Altura, double LarguraDaPagina, byte[] Png);
+
+/// <summary>Area marcada a mao: so o que esta dentro dela, na pagina indicada (1 = primeira), vira planilha.</summary>
+public sealed record AreaPdf(int Pagina, RetanguloPdf Area);
 
 /// <summary>
 /// Le tabelas de PDF para virar planilha fiel. Pagina com as linhas da grade (PDF feito pelo Excel ou por
@@ -107,7 +119,7 @@ public static partial class TabelaPdf
     /// <summary>Acima disso, a "tabela" e um desenho (planta, prancha de projeto), nao uma tabela de verdade.</summary>
     private const int MaximoDeColunas = 100;
 
-    public static TabelaLida Ler(string caminho, CancellationToken cancelamento = default, IOcr? ocr = null)
+    public static TabelaLida Ler(string caminho, CancellationToken cancelamento = default, IOcr? ocr = null, AreaPdf? area = null)
     {
         PdfDocument doc;
         try
@@ -136,11 +148,27 @@ public static partial class TabelaPdf
             foreach (var pagina in doc.GetPages())
             {
                 cancelamento.ThrowIfCancellationRequested();
+                if (area is not null && pagina.Number != area.Pagina)
+                {
+                    continue;
+                }
+
+                // Area marcada: em pontos do PDF (origem embaixo), com folga de meio ponto.
+                PdfRectangle? recorte = area is null ? null : new PdfRectangle(
+                    area.Area.X - 0.5, pagina.Height - area.Area.Y - area.Area.Altura - 0.5, area.Area.X + area.Area.Largura + 0.5, pagina.Height - area.Area.Y + 0.5);
+                bool Dentro(double x, double y) => recorte is not { } r || (x >= r.Left && x <= r.Right && y >= r.Bottom && y <= r.Top);
                 paisagem |= pagina.Width > pagina.Height;
-                var letras = pagina.Letters.Where(l => !string.IsNullOrWhiteSpace(l.Value)).ToList();
+                var letras = pagina.Letters.Where(l => !string.IsNullOrWhiteSpace(l.Value) && Dentro(Centro(l).X, Centro(l).Y)).ToList();
                 if (letras.Count > 0)
                 {
-                    paginas.Add(PorGrade(pagina, letras) ?? PorAlinhamento(pagina.Number, Palavras(pagina), pagina.Width));
+                    var palavras = Palavras(pagina).Where(p => Dentro((p.Esquerda + p.Direita) / 2, pagina.Height - p.Topo - p.Altura / 2)).ToList();
+                    paginas.Add(PorGrade(pagina, letras, recorte) ?? PorAlinhamento(pagina.Number, palavras, pagina.Width));
+                    continue;
+                }
+
+                if (area is not null)
+                {
+                    semTexto.Add(pagina.Number); // area sem texto: o OCR nao entra na marcacao a mao
                     continue;
                 }
 
@@ -169,7 +197,7 @@ public static partial class TabelaPdf
 
     // ---------------- Pagina com grade ----------------
 
-    private static PaginaLida? PorGrade(Page pagina, List<Letter> letras)
+    private static PaginaLida? PorGrade(Page pagina, List<Letter> letras, PdfRectangle? recorte = null)
     {
         var horizontais = new List<Traco>();
         var verticais = new List<Traco>();
@@ -186,6 +214,11 @@ public static partial class TabelaPdf
                 if (parte.GetBoundingRectangle() is not { } r)
                 {
                     continue;
+                }
+
+                if (recorte is { } c && (r.Right < c.Left || r.Left > c.Right || r.Top < c.Bottom || r.Bottom > c.Top))
+                {
+                    continue; // traco fora da area marcada
                 }
 
                 double espessura = caminho.IsStroked ? Math.Max(caminho.LineWidth, 0.1) : 0;
@@ -321,7 +354,7 @@ public static partial class TabelaPdf
                 celulas[j] = Celula(suas ?? [], area, fundos) with { Borda = true, Colunas = largura };
             }
 
-            resultado.Add(new LinhaTabela(pagina.Number, ys[i] - ys[i + 1], celulas));
+            resultado.Add(new LinhaTabela(pagina.Number, ys[i] - ys[i + 1], celulas) { Topo = pagina.Height - ys[i] });
         }
 
         resultado.AddRange(Soltas(fora.Where(l => Centro(l).Y < ys[^1]).ToList(), pagina.Number, colunas));
@@ -616,7 +649,7 @@ public static partial class TabelaPdf
                 };
         }
 
-        return new LinhaTabela(numero, Math.Max(12, Tamanho(linha) * 1.5), celulas);
+        return new LinhaTabela(numero, Math.Max(12, Tamanho(linha) * 1.5), celulas) { Topo = linha.Min(p => p.Topo) };
     }
 
     /// <summary>
@@ -747,7 +780,7 @@ public static partial class TabelaPdf
             Quebrar = linhas.Count > 1 || noExcel > 1, Topo = true,
             Trechos = trechos.Select(t => t.Negrito).Distinct().Count() > 1 && final == texto.ToString() ? trechos : null,
         };
-        return new LinhaTabela(numero, Math.Max(12, altura), celulas) { DeTexto = true };
+        return new LinhaTabela(numero, Math.Max(12, altura), celulas) { DeTexto = true, Topo = linhas[0].Min(p => p.Topo) };
     }
 
     /// <summary>Tamanho da letra: o do PDF; sem ele (OCR), estimado pela altura das palavras.</summary>

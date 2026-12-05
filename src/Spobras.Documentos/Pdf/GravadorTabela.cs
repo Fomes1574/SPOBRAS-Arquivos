@@ -12,6 +12,19 @@ namespace Spobras.Documentos.Pdf;
 /// Texto corrido (pagina de oficio, despacho) sai em paragrafos com quebra de linha, negrito so onde havia, e a
 /// planilha quebra a pagina onde o PDF quebrava. Sem colunas de pagina e linha, sem logo e sem aba extra.
 /// </summary>
+/// <summary>Como o PDF vira planilha (escolha na tela PDF para Excel).</summary>
+public sealed record OpcoesExcel
+{
+    /// <summary>Falso (padrao): a pagina como esta, texto em paragrafos e tabelas em colunas. Verdadeiro: so as tabelas.</summary>
+    public bool SoTabelas { get; init; }
+
+    /// <summary>Com <see cref="SoTabelas"/>: o texto em volta vai para a aba "Texto" (senao fica de fora).</summary>
+    public bool TextoEmAba { get; init; } = true;
+
+    /// <summary>Uma aba por pagina do PDF (senao, tudo numa aba).</summary>
+    public bool UmaAbaPorPagina { get; init; }
+}
+
 public static class GravadorTabela
 {
     public const string NomeDaAba = "Tabela";
@@ -20,8 +33,9 @@ public static class GravadorTabela
 
     private sealed record Estilo(bool Negrito, double Fonte, string? Cor, string? Fundo, AlinhamentoCelula? Alinhamento, bool Borda, int Formato, bool Quebra, bool Topo = false);
 
-    public static void Gravar(TabelaLida tabela, string caminho)
+    public static void Gravar(TabelaLida tabela, string caminho, OpcoesExcel? opcoes = null)
     {
+        var abas = Abas(tabela, opcoes ?? new OpcoesExcel());
         if (File.Exists(caminho))
         {
             throw new IOException($"Já existe \"{Path.GetFileName(caminho)}\". Nada foi sobrescrito.");
@@ -36,7 +50,7 @@ public static class GravadorTabela
         string parcial = caminho + ".spobras-parcial";
         try
         {
-            Escrever(tabela, parcial);
+            Escrever(abas, parcial);
             File.Move(parcial, caminho, overwrite: false);
         }
         finally
@@ -48,7 +62,65 @@ public static class GravadorTabela
         }
     }
 
-    private static void Escrever(TabelaLida tabela, string caminho)
+    private sealed record Aba(string Nome, TabelaLida Tabela, IReadOnlyList<ImagemPdf> Imagens);
+
+    /// <summary>Divide a tabela lida nas abas pedidas: tudo numa aba ou uma por pagina; so as tabelas, com ou sem a aba "Texto".</summary>
+    private static List<Aba> Abas(TabelaLida tabela, OpcoesExcel opcoes)
+    {
+        var linhas = tabela.Linhas.ToList();
+        var texto = new List<LinhaTabela>();
+        if (opcoes.SoTabelas)
+        {
+            texto = [.. linhas.Where(l => l.DeTexto && !l.Espaco && !l.Vazia)];
+            linhas = [.. linhas.Where(l => !l.DeTexto)];
+            if (linhas.All(l => l.Vazia))
+            {
+                throw new PdfInvalidoException("Não há tabela neste PDF, só texto. Use “Página como está” para levar o texto para a planilha.");
+            }
+        }
+
+        LinhaTabela? cabecalho = tabela.LinhaDoCabecalho is { } c && c < tabela.Linhas.Count ? tabela.Linhas[c] : null;
+        TabelaLida Parte(List<LinhaTabela> suas, bool quebrar)
+        {
+            int indice = cabecalho is null ? -1 : suas.IndexOf(cabecalho);
+            var quebras = new List<int>();
+            for (int i = 1; quebrar && i < suas.Count; i++)
+            {
+                if (suas[i].Pagina != suas[i - 1].Pagina)
+                {
+                    quebras.Add(i);
+                }
+            }
+
+            return tabela with { Linhas = suas, LinhaDoCabecalho = indice >= 0 ? indice : null, QuebrasDePagina = quebras };
+        }
+
+        var abas = new List<Aba>();
+        if (opcoes.UmaAbaPorPagina)
+        {
+            foreach (var grupo in linhas.GroupBy(l => l.Pagina).Where(g => g.Any(l => !l.Vazia)))
+            {
+                abas.Add(new Aba($"Página {grupo.Key}", Parte([.. grupo], false), [.. tabela.Imagens.Where(i => i.Pagina == grupo.Key)]));
+            }
+        }
+        else
+        {
+            var parte = opcoes.SoTabelas ? Parte(linhas, true) : tabela;
+            abas.Add(new Aba(NomeDaAba, parte, tabela.Imagens));
+        }
+
+        if (opcoes.SoTabelas && opcoes.TextoEmAba && texto.Count > 0)
+        {
+            // Uma coluna larga, um paragrafo por linha, sem formatacao de tabela.
+            var linhasDeTexto = texto.Select(l => new LinhaTabela(l.Pagina, Math.Min(409, Math.Max(15, l.Altura)),
+                [new CelulaTabela(string.Join(" ", l.Textos.Where(t => t.Length > 0))) { Quebrar = true, Topo = true, Negrito = l.Celulas.Any(x => x?.Negrito == true) }])).ToList();
+            abas.Add(new Aba("Texto", tabela with { Larguras = [480], Linhas = linhasDeTexto, LinhaDoCabecalho = null, QuebrasDePagina = [] }, []));
+        }
+
+        return abas;
+    }
+
+    private static void Escrever(List<Aba> abas, string caminho)
     {
         var estilos = new List<Estilo>();
         int IdDoEstilo(Estilo e)
@@ -63,6 +135,107 @@ public static class GravadorTabela
             return i + 1; // 0 e o estilo padrao
         }
 
+        using var doc = SpreadsheetDocument.Create(caminho, DocumentFormat.OpenXml.SpreadsheetDocumentType.Workbook);
+        var pastaDeTrabalho = doc.AddWorkbookPart();
+        var folhas = new StringBuilder();
+        var filtros = new StringBuilder();
+        for (int n = 0; n < abas.Count; n++)
+        {
+            var aba = abas[n];
+            var planilha = pastaDeTrabalho.AddNewPart<WorksheetPart>();
+            string? desenho = aba.Imagens.Count > 0 ? Desenho(planilha, aba) : null;
+            Gravar(planilha, Planilha(aba.Tabela, IdDoEstilo, desenho));
+            folhas.Append(CultureInfo.InvariantCulture, $"""<sheet name="{Xml(aba.Nome)}" sheetId="{n + 1}" r:id="{pastaDeTrabalho.GetIdOfPart(planilha)}"/>""");
+            var t = aba.Tabela;
+            if (t.LinhaDoCabecalho is { } cf && t.Linhas.Count > cf + 1)
+            {
+                filtros.Append(CultureInfo.InvariantCulture,
+                    $"""<definedName name="_xlnm._FilterDatabase" localSheetId="{n}" hidden="1">'{Xml(aba.Nome)}'!$A${cf + 1}:${Letras(t.Larguras.Count)}${t.Linhas.Count}</definedName>""");
+            }
+        }
+
+        var parteDosEstilos = pastaDeTrabalho.AddNewPart<WorkbookStylesPart>();
+        Gravar(parteDosEstilos, Estilos(estilos));
+        string nomes = filtros.Length > 0 ? $"<definedNames>{filtros}</definedNames>" : "";
+        Gravar(pastaDeTrabalho, $"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>{folhas}</sheets>{nomes}</workbook>""");
+    }
+
+    private const long EmuPorPonto = 12700;
+
+    /// <summary>Largura da coluna em pontos, como gravada (mesma conta da planilha).</summary>
+    private static double LarguraEmPontos(double larguraPdf) => (Math.Round(Math.Max(larguraPdf, 12) * 96 / 72) + 6) * 72.0 / 96;
+
+    /// <summary>
+    /// Poe as imagens no mesmo lugar do PDF: a linha da planilha que comeca logo acima da imagem na mesma pagina, mais
+    /// a distancia que falta; na horizontal, a distancia da margem da tabela. Devolve o id da parte de desenho.
+    /// </summary>
+    private static string Desenho(WorksheetPart planilha, Aba aba)
+    {
+        var t = aba.Tabela;
+        var parte = planilha.AddNewPart<DrawingsPart>();
+        var xml = new StringBuilder("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">""");
+        double larguraDaTabela = t.Larguras.Sum(LarguraEmPontos);
+        int id = 1;
+        foreach (var imagem in aba.Imagens)
+        {
+            // Linha de partida.
+            int linha = -1;
+            double resto = 0;
+            for (int i = 0; i < t.Linhas.Count; i++)
+            {
+                var l = t.Linhas[i];
+                if (l.Pagina == imagem.Pagina && l.Topo is { } topo && topo <= imagem.Topo + 0.5)
+                {
+                    linha = i;
+                    resto = imagem.Topo - topo;
+                }
+            }
+
+            if (linha < 0)
+            {
+                // Nada acima dela nessa pagina: na primeira linha da pagina (ou depois da ultima de antes).
+                linha = t.Linhas.ToList().FindIndex(l => l.Pagina >= imagem.Pagina);
+                linha = linha < 0 ? t.Linhas.Count : linha;
+                resto = 0;
+            }
+
+            while (linha < t.Linhas.Count && resto > Math.Clamp(t.Linhas[linha].Altura, 10, 409))
+            {
+                resto -= Math.Clamp(t.Linhas[linha].Altura, 10, 409);
+                linha++;
+            }
+
+            // Coluna de partida (a tabela fica centrada na largura da pagina do PDF).
+            double x = Math.Max(0, imagem.Esquerda - Math.Max(0, (imagem.LarguraDaPagina - larguraDaTabela) / 2));
+            int coluna = 0;
+            while (coluna < t.Larguras.Count - 1 && x > LarguraEmPontos(t.Larguras[coluna]))
+            {
+                x -= LarguraEmPontos(t.Larguras[coluna]);
+                coluna++;
+            }
+
+            var figura = parte.AddImagePart(ImagePartType.Png);
+            using (var fluxo = new MemoryStream(imagem.Png))
+            {
+                figura.FeedData(fluxo);
+            }
+
+            long cx = (long)(imagem.Largura * EmuPorPonto), cy = (long)(imagem.Altura * EmuPorPonto);
+            xml.Append(CultureInfo.InvariantCulture,
+                $"""<xdr:oneCellAnchor><xdr:from><xdr:col>{coluna}</xdr:col><xdr:colOff>{(long)(x * EmuPorPonto)}</xdr:colOff><xdr:row>{linha}</xdr:row><xdr:rowOff>{(long)(resto * EmuPorPonto)}</xdr:rowOff></xdr:from><xdr:ext cx="{cx}" cy="{cy}"/>"""
+                + $"""<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="{id + 1}" name="Imagem {id}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>"""
+                + $"""<xdr:blipFill><a:blip r:embed="{parte.GetIdOfPart(figura)}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>"""
+                + $"""<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>""");
+            id++;
+        }
+
+        xml.Append("</xdr:wsDr>");
+        Gravar(parte, xml.ToString());
+        return planilha.GetIdOfPart(parte);
+    }
+
+    private static string Planilha(TabelaLida tabela, Func<Estilo, int> IdDoEstilo, string? desenho)
+    {
         int colunas = tabela.Larguras.Count;
         var xml = new StringBuilder();
         var mesclas = new List<string>();
@@ -176,18 +349,13 @@ public static class GravadorTabela
 
         // Codigos (NE, SEI, codigo da escola) sao texto de proposito: sem o aviso verde de "numero como texto".
         xml.Append(CultureInfo.InvariantCulture, $"""<ignoredErrors><ignoredError sqref="A1:{Letras(Math.Max(1, colunas))}{Math.Max(1, tabela.Linhas.Count)}" numberStoredAsText="1"/></ignoredErrors>""");
-        xml.Append("</worksheet>");
+        if (desenho is not null)
+        {
+            xml.Append(CultureInfo.InvariantCulture, $"""<drawing r:id="{desenho}"/>""");
+        }
 
-        using var doc = SpreadsheetDocument.Create(caminho, DocumentFormat.OpenXml.SpreadsheetDocumentType.Workbook);
-        var pastaDeTrabalho = doc.AddWorkbookPart();
-        var planilha = pastaDeTrabalho.AddNewPart<WorksheetPart>();
-        var parteDosEstilos = pastaDeTrabalho.AddNewPart<WorkbookStylesPart>();
-        Gravar(planilha, xml.ToString());
-        Gravar(parteDosEstilos, Estilos(estilos));
-        string filtro = cab is { } cf && tabela.Linhas.Count > cf + 1
-            ? string.Create(CultureInfo.InvariantCulture, $"""<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'{NomeDaAba}'!$A${cf + 1}:${Letras(colunas)}${tabela.Linhas.Count}</definedName></definedNames>""")
-            : "";
-        Gravar(pastaDeTrabalho, $"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="{NomeDaAba}" sheetId="1" r:id="{pastaDeTrabalho.GetIdOfPart(planilha)}"/></sheets>{filtro}</workbook>""");
+        xml.Append("</worksheet>");
+        return xml.ToString();
     }
 
     /// <summary>Valor e formato: "R$ 1.234,56" contabil; "1.234,56" numero; "10/11/2026" data; o resto texto.</summary>

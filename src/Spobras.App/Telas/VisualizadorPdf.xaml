@@ -105,6 +105,14 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <!-- Area marcada (PDF para Excel) -->
+                            <Canvas x:Name="CamadaArea" Background="Transparent" MouseLeftButtonDown="AoComecarArea" MouseMove="AoArrastarArea" MouseLeftButtonUp="AoTerminarArea"
+                                    Visibility="{Binding ModoArea, Converter={StaticResource Visivel}}" Cursor="Cross">
+                                <Rectangle Canvas.Left="{Binding AreaNaTela.X}" Canvas.Top="{Binding AreaNaTela.Y}" Width="{Binding AreaNaTela.Largura}" Height="{Binding AreaNaTela.Altura}"
+                                           Stroke="{StaticResource Azul}" StrokeThickness="2" Fill="#221565C0" IsHitTestVisible="False"
+                                           Visibility="{Binding TemAreaNaTela, Converter={StaticResource Visivel}}" />
+                                <Rectangle x:Name="AreaArrastada" Stroke="{StaticResource Azul}" StrokeThickness="1.5" StrokeDashArray="4 3" Visibility="Collapsed" IsHitTestVisible="False" />
+                            </Canvas>
                             <!-- O editor poe aqui o que vai por cima da pagina -->
                             <ContentPresenter Content="{Binding SobreAPagina, ElementName=Raiz}" />
                         </Grid>

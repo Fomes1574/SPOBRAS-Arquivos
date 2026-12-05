@@ -283,7 +283,7 @@ public static partial class TextoPdf
     /// colunas, mesclas, negrito, cores e alinhamento do PDF, e o texto corrido em paragrafos (ver <see cref="TabelaPdf"/>).
     /// Devolve as linhas lidas e quais paginas precisaram de OCR ou ficaram sem texto.
     /// </summary>
-    public static TextoExtraido ParaExcel(string pdf, string saida, CancellationToken cancelamento = default, IOcr? ocr = null)
+    public static TextoExtraido ParaExcel(string pdf, string saida, CancellationToken cancelamento = default, IOcr? ocr = null, OpcoesExcel? opcoes = null, AreaPdf? area = null)
     {
         bool imagem = Path.GetExtension(pdf).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".bmp" or ".tif" or ".tiff";
         if (imagem && ocr is not { Disponivel: true })
@@ -291,7 +291,7 @@ public static partial class TextoPdf
             throw new PdfInvalidoException($"\"{Path.GetFileName(pdf)}\" é uma imagem e o OCR do Windows não está disponível neste computador.");
         }
 
-        var tabela = imagem ? TabelaPdf.LerImagem(pdf, ocr!) : TabelaPdf.Ler(pdf, cancelamento, ocr);
+        var tabela = imagem ? TabelaPdf.LerImagem(pdf, ocr!) : TabelaPdf.Ler(pdf, cancelamento, ocr, area);
         if (tabela.Linhas.Count == 0 && tabela.PaginasDeDesenho.Count > 0 && tabela.PaginasSemTexto.Count == 0)
         {
             throw new PdfInvalidoException($"\"{Path.GetFileName(pdf)}\" só tem desenho técnico (planta ou prancha), que não vira planilha.");
@@ -304,7 +304,24 @@ public static partial class TextoPdf
                 : $"\"{Path.GetFileName(pdf)}\" não tem texto (parece digitalizado) e o OCR do Windows não está disponível neste computador.");
         }
 
-        GravadorTabela.Gravar(tabela, saida);
+        if (!imagem)
+        {
+            // Logo, selo e fotos vao junto, no mesmo lugar (paginas lidas pelo OCR ou de desenho, nao).
+            var comTexto = Enumerable.Range(1, tabela.Paginas)
+                .Except(tabela.PaginasPorOcr).Except(tabela.PaginasSemTexto).Except(tabela.PaginasDeDesenho)
+                .Where(n => area is null || n == area.Pagina).ToHashSet();
+            var imagens = ImagensPdf.Ler(pdf, comTexto, cancelamento);
+            if (area is not null)
+            {
+                var a = area.Area;
+                imagens = [.. imagens.Where(i => i.Esquerda + i.Largura / 2 >= a.X && i.Esquerda + i.Largura / 2 <= a.X + a.Largura
+                                                && i.Topo + i.Altura / 2 >= a.Y && i.Topo + i.Altura / 2 <= a.Y + a.Altura)];
+            }
+
+            tabela = tabela with { Imagens = imagens };
+        }
+
+        GravadorTabela.Gravar(tabela, saida, opcoes);
         var linhas = tabela.Linhas.Where(l => !l.Espaco).Select((l, i) => new LinhaPdf(l.Pagina, i + 1, [.. l.Textos.Where(t => t.Length > 0)])).ToList();
         return new TextoExtraido(tabela.Paginas, linhas, tabela.PaginasSemTexto, tabela.PaginasPorOcr) { Tabela = tabela };
     }

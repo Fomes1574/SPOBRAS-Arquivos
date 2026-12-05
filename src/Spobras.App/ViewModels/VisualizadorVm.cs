@@ -135,6 +135,50 @@ public sealed partial class VisualizadorVm : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _carregando;
 
+    /// <summary>Arrastar na pagina grande marca uma area (PDF para Excel: so a tabela de dentro).</summary>
+    [ObservableProperty]
+    private bool _modoArea;
+
+    /// <summary>Area marcada: indice da pagina na previa e retangulo em pontos (origem no alto a esquerda).</summary>
+    public (int Pagina, RetanguloPdf Area)? AreaMarcada { get; private set; }
+
+    /// <summary>A area marcada na escala da tela, se for na pagina atual.</summary>
+    public RetanguloPdf? AreaNaTela => AreaMarcada is { } a && a.Pagina == PaginaAtual
+        ? new RetanguloPdf(a.Area.X * Zoom * Densidade, a.Area.Y * Zoom * Densidade, a.Area.Largura * Zoom * Densidade, a.Area.Altura * Zoom * Densidade)
+        : null;
+
+    public bool TemAreaNaTela => AreaNaTela is not null;
+
+    public event Action? AreaMudou;
+
+    /// <summary>Marca a area arrastada na pagina atual (pontos da tela, ja com o zoom).</summary>
+    public void MarcarArea(double x0, double y0, double x1, double y1)
+    {
+        double k = Zoom * Densidade;
+        if (Atual is null || Math.Abs(x1 - x0) < 8 || Math.Abs(y1 - y0) < 8)
+        {
+            return;
+        }
+
+        double x = Math.Clamp(Math.Min(x0, x1) / k, 0, Atual.Largura), y = Math.Clamp(Math.Min(y0, y1) / k, 0, Atual.Altura);
+        double w = Math.Min(Math.Abs(x1 - x0) / k, Atual.Largura - x), h = Math.Min(Math.Abs(y1 - y0) / k, Atual.Altura - y);
+        AreaMarcada = (PaginaAtual, new RetanguloPdf(x, y, w, h));
+        AvisarArea();
+    }
+
+    public void LimparArea()
+    {
+        AreaMarcada = null;
+        AvisarArea();
+    }
+
+    private void AvisarArea()
+    {
+        OnPropertyChanged(nameof(AreaNaTela));
+        OnPropertyChanged(nameof(TemAreaNaTela));
+        AreaMudou?.Invoke();
+    }
+
     /// <summary>Pixels por ponto da tela (DPI do Windows / 72). A view informa.</summary>
     public double Densidade { get; set; } = 96.0 / 72;
 
@@ -166,6 +210,11 @@ public sealed partial class VisualizadorVm : ObservableObject, IDisposable
         _resultados = [];
         _resultadoAtual = -1;
         TextoBusca = "";
+        if (AreaMarcada is not null)
+        {
+            LimparArea();
+        }
+
         foreach (var (arquivo, pagina, giro) in paginas)
         {
             var doc = Documento(arquivo);
@@ -358,6 +407,8 @@ public sealed partial class VisualizadorVm : ObservableObject, IDisposable
     partial void OnPaginaAtualChanged(int value)
     {
         OnPropertyChanged(nameof(TextoPagina));
+        OnPropertyChanged(nameof(AreaNaTela));
+        OnPropertyChanged(nameof(TemAreaNaTela));
         OnPropertyChanged(nameof(Atual));
         if (Ajuste == AjusteVisual.Pagina)
         {
@@ -373,6 +424,8 @@ public sealed partial class VisualizadorVm : ObservableObject, IDisposable
     partial void OnZoomChanged(double value)
     {
         OnPropertyChanged(nameof(TextoZoom));
+        OnPropertyChanged(nameof(AreaNaTela));
+        OnPropertyChanged(nameof(TemAreaNaTela));
         if (!_recalculando)
         {
             Recalcular();

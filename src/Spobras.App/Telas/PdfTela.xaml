@@ -128,6 +128,20 @@
                         </StackPanel>
 
                         <StackPanel Visibility="{Binding EhParaExcel, Converter={StaticResource Visivel}}">
+                            <TextBlock Text="O que levar" Style="{StaticResource Rotulo}" />
+                            <RadioButton GroupName="ExcelConteudo" Content="Página como está (texto e tabelas)" IsChecked="{Binding SoTabelas, Converter={StaticResource Negar}}" />
+                            <RadioButton GroupName="ExcelConteudo" Content="Só as tabelas" IsChecked="{Binding SoTabelas}" />
+                            <CheckBox Content="Texto em volta numa aba “Texto”" IsChecked="{Binding TextoEmAba}" Margin="20,4,0,0"
+                                      Visibility="{Binding SoTabelas, Converter={StaticResource Visivel}}" />
+                            <TextBlock Text="Abas" Style="{StaticResource Rotulo}" Margin="0,10,0,0" />
+                            <RadioButton GroupName="ExcelAbas" Content="Tudo numa aba" IsChecked="{Binding UmaAbaPorPagina, Converter={StaticResource Negar}}" />
+                            <RadioButton GroupName="ExcelAbas" Content="Uma aba por página" IsChecked="{Binding UmaAbaPorPagina}" />
+                            <TextBlock Text="Logo, selo e fotos vão junto, no lugar onde estão no PDF." Style="{StaticResource Texto2}" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0" />
+                            <TextBlock Text="Área da tabela" Style="{StaticResource Rotulo}" Margin="0,10,0,0" />
+                            <ToggleButton Content="Marcar a área na página" IsChecked="{Binding MarcandoArea}" HorizontalAlignment="Left" Padding="10,4" />
+                            <TextBlock Text="{Binding TextoArea}" Style="{StaticResource Texto2}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0" />
+                            <Button Style="{StaticResource BotaoLink}" Content="Tirar a área marcada" Command="{Binding LimparAreaCommand}" HorizontalAlignment="Left" Margin="0,4,0,8"
+                                    Visibility="{Binding TemAreaExcel, Converter={StaticResource Visivel}}" />
                             <TextBlock TextWrapping="Wrap" Style="{StaticResource Texto2}"
                                        Text="Cada arquivo vira uma planilha com o mesmo nome. Valores em reais e datas viram número e data do Excel; NE, SEI e dotações ficam como texto. Páginas escaneadas e fotos são lidas pelo OCR do Windows, no próprio computador. Confira antes de usar." />
                         </StackPanel>

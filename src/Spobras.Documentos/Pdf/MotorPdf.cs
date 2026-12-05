@@ -122,7 +122,7 @@ public sealed class DocumentoVisualizado : IDisposable
             {
                 Nativo.FPDFBitmap_FillRect(bmp, 0, 0, largura, altura, 0xFFFFFFFF);
                 // Anotacoes e campos de formulario com aparencia saem como no papel.
-                Nativo.FPDF_RenderPageBitmap(bmp, pag, 0, 0, largura, altura, quartos, 0x01 | 0x10);
+                Nativo.FPDF_RenderPageBitmap(bmp, pag, 0, 0, largura, altura, quartos, 0x01); // anotacoes; BGRA (sem inverter a ordem das cores)
                 int passo = Nativo.FPDFBitmap_GetStride(bmp);
                 var pixels = new byte[passo * altura];
                 Marshal.Copy(Nativo.FPDFBitmap_GetBuffer(bmp), pixels, 0, pixels.Length);

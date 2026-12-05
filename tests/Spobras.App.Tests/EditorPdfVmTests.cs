@@ -19,7 +19,7 @@ public class EditorPdfVmTests : ComApp
         using var doc = new PdfDocument();
         for (int i = 0; i < paginas; i++)
         {
-            var p = doc.AddPage();
+            var p = doc.AddPage(new PdfPage { Size = PdfSharp.PageSize.A4 });
             using var g = XGraphics.FromPdfPage(p);
             g.DrawString($"Pagina{i + 1}", fonte, XBrushes.Black, 40, 40);
         }
@@ -226,7 +226,7 @@ public class EditorPdfVmTests : ComApp
         string pdf = Em("Downloads", "Despacho.pdf");
         using (var doc = new PdfDocument())
         {
-            var p = doc.AddPage();
+            var p = doc.AddPage(new PdfPage { Size = PdfSharp.PageSize.A4 });
             using var g = XGraphics.FromPdfPage(p);
             g.DrawString("Documento assinado eletronicamente por Fulano", new XFont(FontesPdf.Familia, 10), XBrushes.Black, 40, 800);
             g.Dispose();
@@ -259,7 +259,7 @@ public class EditorPdfVmTests : ComApp
         {
             for (int i = 0; i < 4; i++)
             {
-                var p = doc.AddPage();
+                var p = doc.AddPage(new PdfPage { Size = PdfSharp.PageSize.A4 });
                 if (i % 2 == 0)
                 {
                     using var g = XGraphics.FromPdfPage(p);
@@ -344,7 +344,7 @@ public class PdfPreviaTests : ComApp
         using var doc = new PdfDocument();
         for (int i = 0; i < paginas; i++)
         {
-            var p = doc.AddPage();
+            var p = doc.AddPage(new PdfPage { Size = PdfSharp.PageSize.A4 });
             if (i == 0)
             {
                 p.Orientation = PdfSharp.PageOrientation.Landscape; // tamanhos misturados
@@ -418,6 +418,62 @@ public class PdfPreviaTests : ComApp
         // De novo: a copia anterior e trocada (sem acumular na pasta temporaria).
         await vm.VerComoFicaCommand.ExecuteAsync(null);
         Assert.Single(Directory.GetFiles(Em("temp"), "como-fica-*.pdf"));
+    }
+
+    [Fact]
+    public async Task Para_excel_com_area_marcada_e_so_tabelas()
+    {
+        FontesPdf.Garantir();
+        string pdf = Em("Downloads", "Medicao.pdf");
+        using (var doc = new PdfDocument())
+        {
+            var p = doc.AddPage(new PdfPage { Size = PdfSharp.PageSize.A4 });
+            using var g = XGraphics.FromPdfPage(p);
+            var fonte = new XFont(FontesPdf.Familia, 10);
+            g.DrawString("Texto de abertura fora da tabela.", fonte, XBrushes.Black, 60, 100);
+            double[] xs = [60, 250, 440];
+            double[] ys = [300, 320, 340];
+            foreach (double x in xs)
+            {
+                g.DrawLine(XPens.Black, x, ys[0], x, ys[^1]);
+            }
+
+            foreach (double y in ys)
+            {
+                g.DrawLine(XPens.Black, xs[0], y, xs[^1], y);
+            }
+
+            g.DrawString("Escola", fonte, XBrushes.Black, 64, 314);
+            g.DrawString("Valor", fonte, XBrushes.Black, 254, 314);
+            g.DrawString("EMEF Alfa", fonte, XBrushes.Black, 64, 334);
+            g.DrawString("R$ 10,00", fonte, XBrushes.Black, 254, 334);
+            g.Dispose();
+            doc.Save(pdf);
+        }
+
+        var vm = Novo();
+        vm.Ferramenta = FerramentaPdf.ParaExcel;
+        vm.Adicionar([pdf]);
+        vm.MarcandoArea = true;
+        Assert.True(vm.VerPaginas);
+        await vm.AtualizarPreviaAsync();
+        vm.MarcandoArea = true;
+        Assert.True(vm.Previa.ModoArea);
+        double k = vm.Previa.Zoom * vm.Previa.Densidade;
+        vm.Previa.MarcarArea(50 * k, 290 * k, 450 * k, 350 * k);
+        Assert.NotNull(vm.AreaExcel);
+        Assert.Equal(1, vm.AreaExcel!.Value.Area.Pagina);
+        Assert.Contains("página 1", vm.TextoArea);
+        Assert.True(vm.Previa.TemAreaNaTela);
+
+        vm.SoTabelas = true;
+        await vm.ExecutarCommand.ExecuteAsync(null);
+        Assert.False(vm.ResultadoComFalha, vm.Resultado);
+        string xlsx = Em("Downloads", "Medicao.xlsx");
+        using var planilha = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(xlsx, false);
+        string tudo = planilha.WorkbookPart!.WorksheetParts.First().Worksheet!.InnerText;
+        Assert.Contains("EMEF Alfa", tudo);
+        Assert.DoesNotContain("abertura", tudo);
     }
 
     [Fact]

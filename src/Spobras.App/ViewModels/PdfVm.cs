@@ -56,6 +56,7 @@ public sealed partial class PdfVm : TelaVm
         _pastaTemporaria = pastaTemporaria ?? Path.Combine(Path.GetTempPath(), "ArquivosSPOBRAS", "pdf-" + Guid.NewGuid().ToString("N")[..8]);
         Previa = new VisualizadorVm(ui);
         Previa.MarcadasMudaram += AoMarcarPaginas;
+        Previa.AreaMudou += AoMarcarArea;
         Editor = new EditorPdfVm(dialogos, operacoes, carimbos ?? new ServicoCarimbos(_pastaTemporaria), ui, Path.Combine(_pastaTemporaria, "editor"));
         _ocr = ocr;
         _logo = logo ?? (() => null);
@@ -85,6 +86,56 @@ public sealed partial class PdfVm : TelaVm
     private string _tituloPrevia = "";
 
     public bool EhEditar => Ferramenta == FerramentaPdf.Editar;
+
+    // ---------------- PDF para Excel ----------------
+
+    /// <summary>Falso (padrao): a pagina como esta. Verdadeiro: so as tabelas.</summary>
+    [ObservableProperty]
+    private bool _soTabelas;
+
+    /// <summary>So as tabelas: o texto em volta vai para a aba "Texto".</summary>
+    [ObservableProperty]
+    private bool _textoEmAba = true;
+
+    [ObservableProperty]
+    private bool _umaAbaPorPagina;
+
+    /// <summary>Area marcada a mao na previa (arquivo e area); vale so para aquele arquivo.</summary>
+    public (string Arquivo, AreaPdf Area)? AreaExcel { get; private set; }
+
+    public string TextoArea => AreaExcel is { } a
+        ? $"Área marcada na página {a.Area.Pagina} de “{Path.GetFileName(a.Arquivo)}”: só o que está dentro dela vira planilha."
+        : "Para um caso difícil, abra as páginas e arraste um retângulo em volta da tabela.";
+
+    public bool TemAreaExcel => AreaExcel is not null;
+
+    /// <summary>Liga e desliga o modo de marcar a area na previa.</summary>
+    [ObservableProperty]
+    private bool _marcandoArea;
+
+    partial void OnMarcandoAreaChanged(bool value)
+    {
+        Previa.ModoArea = value;
+        if (value)
+        {
+            VerPaginas = true;
+        }
+    }
+
+    [RelayCommand]
+    private void LimparArea() => Previa.LimparArea();
+
+    private void AoMarcarArea()
+    {
+        AreaExcel = Previa.AreaMarcada is { } a && Previa.Paginas.ElementAtOrDefault(a.Pagina) is { } p
+            ? (p.Arquivo, new AreaPdf(p.PaginaNoArquivo + 1, a.Area))
+            : null;
+        OnPropertyChanged(nameof(TextoArea));
+        OnPropertyChanged(nameof(TemAreaExcel));
+        Atualizar();
+    }
+
+    private OpcoesExcel OpcoesDoExcel() => new() { SoTabelas = SoTabelas, TextoEmAba = TextoEmAba, UmaAbaPorPagina = UmaAbaPorPagina };
     public bool PodeVerPaginas => Ferramenta is not (FerramentaPdf.FotosEmPdf or FerramentaPdf.Editar);
     public bool MostrarVerComoFica => PodeVerComoFica && TemEntradas;
     public bool PodeVerComoFica => Ferramenta is FerramentaPdf.LogoENumeracao or FerramentaPdf.Reduzir;
@@ -96,6 +147,10 @@ public sealed partial class PdfVm : TelaVm
     {
         _copiaDaPrevia = null;
         Previa.ModoMarcar = EhSeparar;
+        if (!EhParaExcel)
+        {
+            MarcandoArea = false;
+        }
         if (!VerPaginas || !PodeVerPaginas)
         {
             Previa.Fechar();
@@ -486,6 +541,8 @@ public sealed partial class PdfVm : TelaVm
         string Livre(string nome) => Path.Combine(destino, NomeArquivo.Livre(nome, n => File.Exists(Path.Combine(destino, n))));
         var (lado, qualidade) = LadoEQualidade();
         var intervalos = ferramenta == FerramentaPdf.Separar ? IntervalosDoPdf() : null;
+        var opcoesExcel = OpcoesDoExcel();
+        var areaExcel = AreaExcel;
         string nome = NomeSaida.Trim();
         var criados = new List<string>();
         var notas = new List<string>();
@@ -534,13 +591,15 @@ public sealed partial class PdfVm : TelaVm
                                     else
                                     {
                                         string saida = Livre(Path.GetFileNameWithoutExtension(entradas[i]) + ".xlsx");
-                                        var lido = TextoPdf.ParaExcel(entradas[i], saida, cancelamento, _ocr);
+                                        var area = areaExcel is { } ae && string.Equals(ae.Arquivo, entradas[i], StringComparison.OrdinalIgnoreCase) ? ae.Area : null;
+                                        var lido = TextoPdf.ParaExcel(entradas[i], saida, cancelamento, _ocr, opcoesExcel, area);
                                         criados.Add(saida);
                                         notas.Add($"{original} virou “{Path.GetFileName(saida)}” ({Formato.Plural(lido.Linhas.Count, "linha", "linhas")}"
                                                   + (lido.Tabela is { } t && t.Larguras.Count > 0 ? $", {Formato.Plural(t.Larguras.Count, "coluna", "colunas")})" : ")")
                                                   + (lido.Tabela is { } tt && tt.PaginasPorAlinhamento.Except(tt.PaginasDeTexto).Count() is > 0 and var semGrade ? $"; {Formato.Plural(semGrade, "página sem linhas de tabela foi lida", "páginas sem linhas de tabela foram lidas")} pelo alinhamento, confira" : "")
                                                   + (lido.Tabela is { PaginasDeTexto.Count: > 0 } tx ? $"; {Formato.Plural(tx.PaginasDeTexto.Count, "página de texto saiu", "páginas de texto saíram")} em parágrafos" : "")
                                                   + (lido.Tabela is { PaginasDeDesenho.Count: > 0 } de ? $"; {Formato.Plural(de.PaginasDeDesenho.Count, "página de desenho (planta ou prancha) ficou", "páginas de desenho (planta ou prancha) ficaram")} de fora" : "")
+                                                  + (lido.Tabela is { Imagens.Count: > 0 } im ? $"; {Formato.Plural(im.Imagens.Count, "imagem foi junto", "imagens foram junto")}, no lugar do PDF" : "")
                                                   + (lido.LidasPorOcr.Count > 0 ? $"; {Formato.Plural(lido.LidasPorOcr.Count, "página lida", "páginas lidas")} pelo OCR, confira com atenção" : "")
                                                   + (lido.PaginasSemTexto.Count > 0 ? $"; {Formato.Plural(lido.PaginasSemTexto.Count, "página sem texto ficou", "páginas sem texto ficaram")} de fora" : ""));
                                     }

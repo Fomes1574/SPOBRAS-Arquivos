@@ -25,7 +25,7 @@ public class EdicaoPdfTests : IDisposable
         using var doc = new PdfDocument();
         for (int i = 0; i < paginas; i++)
         {
-            var p = doc.AddPage();
+            var p = doc.AddPage(new PdfPage { Size = PdfSharp.PageSize.A4 });
             using (var g = XGraphics.FromPdfPage(p))
             {
                 g.DrawString($"Pagina{i + 1}", fonte, XBrushes.Black, 40, 40);
@@ -124,7 +124,7 @@ public class EdicaoPdfTests : IDisposable
         string origem = Em("girada.pdf");
         using (var doc = new PdfDocument())
         {
-            var p = doc.AddPage();
+            var p = doc.AddPage(new PdfPage { Size = PdfSharp.PageSize.A4 });
             if (caixaDeslocada)
             {
                 p.MediaBox = new PdfRectangle(new XPoint(100, 200), new XPoint(695, 1042));
@@ -232,7 +232,7 @@ public class EdicaoPdfTests : IDisposable
     {
         FontesPdf.Garantir();
         using var doc = new PdfDocument();
-        var p = doc.AddPage();
+        var p = doc.AddPage(new PdfPage { Size = PdfSharp.PageSize.A4 });
         using (var g = XGraphics.FromPdfPage(p))
         {
             g.DrawString("Ficha de vistoria", new XFont(FontesPdf.Familia, 14), XBrushes.Black, 40, 40);
@@ -365,7 +365,7 @@ public class EdicaoPdfTests : IDisposable
     private string ComOpcoes()
     {
         using var doc = new PdfDocument();
-        var p = doc.AddPage();
+        var p = doc.AddPage(new PdfPage { Size = PdfSharp.PageSize.A4 });
         PdfDictionary Aparencia(string conteudo)
         {
             var ap = new PdfDictionary(doc);
@@ -449,7 +449,7 @@ public class EdicaoPdfTests : IDisposable
         string Pdf(string nome, string texto)
         {
             using var doc = new PdfDocument();
-            var p = doc.AddPage();
+            var p = doc.AddPage(new PdfPage { Size = PdfSharp.PageSize.A4 });
             using (var g = XGraphics.FromPdfPage(p))
             {
                 g.DrawString(texto, new XFont(FontesPdf.Familia, 9), XBrushes.Black, 40, 800);
@@ -467,7 +467,7 @@ public class EdicaoPdfTests : IDisposable
         string comCampo = Em("sig.pdf");
         using (var doc = new PdfDocument())
         {
-            doc.AddPage();
+            doc.AddPage(new PdfPage { Size = PdfSharp.PageSize.A4 });
             var form = new PdfDictionary(doc);
             form.Elements.SetInteger("/SigFlags", 3);
             form.Elements["/Fields"] = new PdfArray(doc);

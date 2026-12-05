@@ -213,6 +213,46 @@ public partial class VisualizadorPdf : UserControl
         }
     }
 
+    // ---------------- Area marcada (PDF para Excel) ----------------
+
+    private Point? _inicioArea;
+
+    private void AoComecarArea(object sender, MouseButtonEventArgs e)
+    {
+        _inicioArea = e.GetPosition(CamadaArea);
+        CamadaArea.CaptureMouse();
+        AreaArrastada.Visibility = Visibility.Visible;
+        AreaArrastada.Width = AreaArrastada.Height = 0;
+        e.Handled = true;
+    }
+
+    private void AoArrastarArea(object sender, MouseEventArgs e)
+    {
+        if (_inicioArea is not { } a)
+        {
+            return;
+        }
+
+        var b = e.GetPosition(CamadaArea);
+        Canvas.SetLeft(AreaArrastada, Math.Min(a.X, b.X));
+        Canvas.SetTop(AreaArrastada, Math.Min(a.Y, b.Y));
+        AreaArrastada.Width = Math.Abs(b.X - a.X);
+        AreaArrastada.Height = Math.Abs(b.Y - a.Y);
+    }
+
+    private void AoTerminarArea(object sender, MouseButtonEventArgs e)
+    {
+        CamadaArea.ReleaseMouseCapture();
+        AreaArrastada.Visibility = Visibility.Collapsed;
+        if (_inicioArea is { } a && _vm is not null)
+        {
+            var b = e.GetPosition(CamadaArea);
+            _vm.MarcarArea(a.X, a.Y, b.X, b.Y);
+        }
+
+        _inicioArea = null;
+    }
+
     // ---------------- Miniaturas: clicar, marcar e arrastar ----------------
 
     private static T? Subir<T>(DependencyObject? d)
