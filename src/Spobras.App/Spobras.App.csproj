@@ -18,6 +18,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="bblanchon.PDFium.Win32" />
     <ProjectReference Include="../Spobras.Core/Spobras.Core.csproj" />
     <ProjectReference Include="../Spobras.Dados/Spobras.Dados.csproj" />
     <ProjectReference Include="../Spobras.Documentos/Spobras.Documentos.csproj" />

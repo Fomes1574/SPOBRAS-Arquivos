@@ -113,3 +113,6 @@ Vou implementar o mapeamento e a conferência de “Em licitação” e “A lic
 - **Fiz:** corrigi o "PDF para Excel" (`TabelaPdf.cs`, `TextoPdf.cs`, `GravadorTabela.cs`, avisos em `PdfVm.cs`): texto vira parágrafo, formatação sem grade, ligaduras, quebra de página, desenho técnico de fora. Nova regra de documentação: `docs/ARQUITETURA.md` é o contexto do projeto; melhoria implementada vai para a seção 13 e o plano dela é apagado. Apaguei `PLANO_RELATORIO_FICHA.md`, `PLANO_CRONOGRAMA.md`, `PLANO_LICITACOES.md` e `PLANO_CARIMBO_E_LEVEZA.md` (resumidos na seção 13).
 - **Testei:** todas as suítes no Linux com estresse; PDFs reais só local.
 - **Deixei pendente / cuidado:** se implementar algo, siga a mesma regra (seção 11 e 13 da arquitetura). `LinhaTabela.Espaco` marca linha em branco; o resultado `Linhas` de `ParaExcel` já as tira.
+
+### 2026-12-05 · Claude · claude/nifty-rubin-qdzzjg
+- **Vou fazer:** implementar o plano "visualizar e editar PDF" (liberado pelo usuário). Vou mexer em `src/Spobras.Documentos/Pdf/` (motor PDFium, edição, carimbo de identificação), na tela PDF (`PdfTela.xaml`, `PdfVm.cs`) e acrescentar pacotes `bblanchon.PDFium.*`. Se for mexer na tela PDF, avise aqui antes.

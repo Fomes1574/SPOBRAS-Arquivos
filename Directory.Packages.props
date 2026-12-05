@@ -12,6 +12,9 @@
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
     <PackageVersion Include="SkiaSharp" Version="3.119.1" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.1" />
+    <!-- Motor de desenho de PDF (PDFium, licenca BSD/Apache): Windows no app, Linux so para os testes. -->
+    <PackageVersion Include="bblanchon.PDFium.Win32" Version="152.0.7961" />
+    <PackageVersion Include="bblanchon.PDFium.Linux" Version="152.0.7961" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="10.0.5" />

@@ -163,8 +163,10 @@ A correção (texto corrido em parágrafos, formatação sem grade, ligaduras, q
 
 Cada etapa: testes de unidade e estresse (PDF de 500 páginas e de 40 MB), testes de tela no CI, beta tester e `PROGRESSO.md`.
 
-## 11. Perguntas abertas
+## 11. Respostas (05/12/2026)
 
-1. **PDF para Excel:** quando a prévia existir, o padrão deve continuar "página como está", com "só as tabelas" como opção?
-2. **Imagens (logo, selo, fotos):** devem entrar no Excel ou basta o texto?
-3. **Converter PDF para Word:** interessa como ideia futura, para documentos de texto como despachos e ofícios?
+1. **PDF para Excel:** o padrão continua "página como está"; "só as tabelas" fica como opção.
+2. **Imagens (logo, selo, fotos):** entram sempre no Excel, no lugar onde estão no PDF.
+3. **Converter PDF para Word:** fica como ideia futura, sem fazer agora.
+
+**Motor de desenho escolhido:** PDFium (pacote `bblanchon.PDFium`, licença BSD/Apache), com uma ligação própria e pequena no `Spobras.Documentos`. Funciona igual no Windows e no Linux (testes) e não muda a versão do SkiaSharp usada pelo celular.
