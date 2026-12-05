@@ -1,0 +1,278 @@
+<UserControl x:Class="Spobras.App.Telas.EditorPdfTela"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="clr-namespace:Spobras.App.Telas"
+             xmlns:vm="clr-namespace:Spobras.App.ViewModels"
+             xmlns:pdf="clr-namespace:Spobras.Documentos.Pdf;assembly=Spobras.Documentos"
+             PreviewKeyDown="AoTeclar" Focusable="True">
+    <!-- DataContext: EditorPdfVm -->
+    <UserControl.Resources>
+        <Style x:Key="BotaoFerramenta" TargetType="RadioButton">
+            <Setter Property="GroupName" Value="FerramentaEditor" />
+            <Setter Property="Margin" Value="0,0,4,4" />
+            <Setter Property="MinWidth" Value="40" />
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocoVisivel}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Fundo" Background="White" BorderBrush="{StaticResource Borda}" BorderThickness="1" CornerRadius="6" Padding="8,4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Fundo" Property="Background" Value="{StaticResource AzulClaro}" />
+                                <Setter TargetName="Fundo" Property="BorderBrush" Value="{StaticResource Azul}" />
+                                <Setter TargetName="Fundo" Property="BorderThickness" Value="2" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Fundo" Property="BorderBrush" Value="{StaticResource Preto}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <!-- Sem arquivo -->
+        <Border Style="{StaticResource Painel}" Visibility="{Binding TemArquivo, Converter={StaticResource VisivelSeNao}}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="560">
+                <TextBlock Text="Arraste um PDF para cá" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource Texto2}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"
+                           Text="Gire, mude a ordem, apague, junte páginas e escreva por cima: texto, marcas, formas, data, imagem e carimbo de identificação. O original não muda: o app salva uma cópia “(editado)”." />
+                <Button Style="{StaticResource BotaoPrimario}" Content="Abrir PDF" HorizontalAlignment="Center" Margin="0,16,0,0" Command="{Binding AbrirOutroCommand}" />
+            </StackPanel>
+        </Border>
+
+        <!-- Editando -->
+        <Grid Visibility="{Binding TemArquivo, Converter={StaticResource Visivel}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Barra de paginas -->
+            <Border Style="{StaticResource Painel}" Padding="12,10" Margin="0,0,0,12"
+                    Visibility="{Binding MostrandoPrevia, Converter={StaticResource VisivelSeNao}}">
+                <WrapPanel>
+                    <TextBlock Text="{Binding Titulo}" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,16,4" MaxWidth="260" TextTrimming="CharacterEllipsis" ToolTip="{Binding Arquivo}" />
+                    <Button Style="{StaticResource BotaoLinha}" Content="Abrir outro…" Command="{Binding AbrirOutroCommand}" Margin="0,0,16,4" />
+                    <Button Style="{StaticResource BotaoLinha}" Content="↶ Desfazer" ToolTip="Desfazer (Ctrl+Z)" Command="{Binding DesfazerCommand}" IsEnabled="{Binding PodeDesfazer}" Margin="0,0,4,4" />
+                    <Button Style="{StaticResource BotaoLinha}" Content="↷ Refazer" ToolTip="Refazer (Ctrl+Y)" Command="{Binding RefazerCommand}" IsEnabled="{Binding PodeRefazer}" Margin="0,0,16,4" />
+                    <TextBlock Text="Páginas:" Style="{StaticResource Texto2}" VerticalAlignment="Center" Margin="0,0,6,4" />
+                    <Button Style="{StaticResource BotaoLinha}" Content="⟲" ToolTip="Girar para a esquerda" AutomationProperties.Name="Girar para a esquerda" Command="{Binding GirarEsquerdaCommand}" Margin="0,0,4,4" />
+                    <Button Style="{StaticResource BotaoLinha}" Content="⟳" ToolTip="Girar para a direita" AutomationProperties.Name="Girar para a direita" Command="{Binding GirarDireitaCommand}" Margin="0,0,4,4" />
+                    <Button Style="{StaticResource BotaoLinha}" Content="180°" ToolTip="Virar de cabeça para baixo" Command="{Binding Girar180Command}" Margin="0,0,4,4" />
+                    <Button Style="{StaticResource BotaoLinha}" Content="Inverter ordem" ToolTip="Inverte as selecionadas (ou todas)" Command="{Binding InverterCommand}" Margin="0,0,4,4" />
+                    <Button Style="{StaticResource BotaoLinha}" Content="Duplicar" Command="{Binding DuplicarCommand}" Margin="0,0,4,4" />
+                    <Button Style="{StaticResource BotaoLinha}" Content="Apagar" ToolTip="Tira da cópia (Desfazer volta)" Command="{Binding ApagarCommand}" Margin="0,0,4,4" />
+                    <Button Style="{StaticResource BotaoLinha}" Content="Extrair…" ToolTip="Salva as selecionadas num PDF novo" Command="{Binding ExtrairCommand}" Margin="0,0,16,4" />
+                    <TextBlock Text="Inserir:" Style="{StaticResource Texto2}" VerticalAlignment="Center" Margin="0,0,6,4" />
+                    <Button Style="{StaticResource BotaoLinha}" Content="Página em branco" Command="{Binding InserirEmBrancoCommand}" Margin="0,0,4,4" />
+                    <Button Style="{StaticResource BotaoLinha}" Content="PDF…" Command="{Binding InserirPdfCommand}" Margin="0,0,4,4" />
+                    <Button Style="{StaticResource BotaoLinha}" Content="Fotos…" Command="{Binding InserirFotosCommand}" Margin="0,0,16,4" />
+                    <Button Style="{StaticResource BotaoLinha}" Content="Achar páginas em branco" ToolTip="Só seleciona para você revisar; nada é apagado sozinho" Command="{Binding ProcurarEmBrancoCommand}" Margin="0,0,4,4" />
+                </WrapPanel>
+            </Border>
+
+            <!-- Edicao -->
+            <Grid Grid.Row="1" Visibility="{Binding MostrandoPrevia, Converter={StaticResource VisivelSeNao}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="300" />
+                </Grid.ColumnDefinitions>
+
+                <Border Style="{StaticResource Painel}" Padding="12">
+                    <t:VisualizadorPdf x:Name="Visualizador" DataContext="{Binding Visualizador}" PermiteContinua="False" PermiteReordenar="True"
+                                       PaginasSoltas="AoSoltarPaginas" />
+                </Border>
+
+                <!-- Ferramentas e propriedades -->
+                <Border Grid.Column="2" Style="{StaticResource Painel}" Padding="0">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel Margin="16">
+                            <TextBlock Text="Acrescentar na página" Style="{StaticResource TituloPainel}" Margin="0,0,0,8" />
+                            <WrapPanel>
+                                <RadioButton Style="{StaticResource BotaoFerramenta}" Content="↖ Selecionar" ToolTip="Selecionar, mover e mudar o tamanho (Esc)"
+                                             IsChecked="{Binding Ferramenta, Converter={StaticResource EnumIgual}, ConverterParameter=Selecionar}" />
+                                <RadioButton Style="{StaticResource BotaoFerramenta}" Content="T Texto" IsChecked="{Binding Ferramenta, Converter={StaticResource EnumIgual}, ConverterParameter=Texto}" />
+                                <RadioButton Style="{StaticResource BotaoFerramenta}" Content="Data" ToolTip="Data de hoje" IsChecked="{Binding Ferramenta, Converter={StaticResource EnumIgual}, ConverterParameter=Data}" />
+                                <RadioButton Style="{StaticResource BotaoFerramenta}" Content="✓" ToolTip="Certo" AutomationProperties.Name="Marca de certo" IsChecked="{Binding Ferramenta, Converter={StaticResource EnumIgual}, ConverterParameter=Certo}" />
+                                <RadioButton Style="{StaticResource BotaoFerramenta}" Content="✗" ToolTip="Errado" AutomationProperties.Name="Marca de errado" IsChecked="{Binding Ferramenta, Converter={StaticResource EnumIgual}, ConverterParameter=Errado}" />
+                                <RadioButton Style="{StaticResource BotaoFerramenta}" Content="●" ToolTip="Ponto" AutomationProperties.Name="Ponto" IsChecked="{Binding Ferramenta, Converter={StaticResource EnumIgual}, ConverterParameter=Ponto}" />
+                                <RadioButton Style="{StaticResource BotaoFerramenta}" Content="Carimbo" ToolTip="Carimbo de identificação (nome, cargo, número)" IsChecked="{Binding Ferramenta, Converter={StaticResource EnumIgual}, ConverterParameter=Carimbo}" />
+                                <RadioButton Style="{StaticResource BotaoFerramenta}" Content="▭" ToolTip="Retângulo" AutomationProperties.Name="Retângulo" IsChecked="{Binding Ferramenta, Converter={StaticResource EnumIgual}, ConverterParameter=Retangulo}" />
+                                <RadioButton Style="{StaticResource BotaoFerramenta}" Content="◯" ToolTip="Elipse" AutomationProperties.Name="Elipse" IsChecked="{Binding Ferramenta, Converter={StaticResource EnumIgual}, ConverterParameter=Elipse}" />
+                                <RadioButton Style="{StaticResource BotaoFerramenta}" Content="╱" ToolTip="Linha" AutomationProperties.Name="Linha" IsChecked="{Binding Ferramenta, Converter={StaticResource EnumIgual}, ConverterParameter=Linha}" />
+                                <RadioButton Style="{StaticResource BotaoFerramenta}" Content="➝" ToolTip="Seta" AutomationProperties.Name="Seta" IsChecked="{Binding Ferramenta, Converter={StaticResource EnumIgual}, ConverterParameter=Seta}" />
+                                <RadioButton Style="{StaticResource BotaoFerramenta}" Content="Realce" ToolTip="Marca-texto amarelo" IsChecked="{Binding Ferramenta, Converter={StaticResource EnumIgual}, ConverterParameter=Realce}" />
+                                <RadioButton Style="{StaticResource BotaoFerramenta}" Content="✎ À mão" ToolTip="Desenho livre" IsChecked="{Binding Ferramenta, Converter={StaticResource EnumIgual}, ConverterParameter=Livre}" />
+                                <RadioButton Style="{StaticResource BotaoFerramenta}" Content="Imagem…" ToolTip="Imagem do computador"
+                                             IsChecked="{Binding Ferramenta, Converter={StaticResource EnumIgual}, ConverterParameter=Imagem}" />
+                                <RadioButton Style="{StaticResource BotaoFerramenta}" Content="Corrigir trecho" ToolTip="Cobre com branco e escreve por cima" IsChecked="{Binding Ferramenta, Converter={StaticResource EnumIgual}, ConverterParameter=Corretivo}" />
+                            </WrapPanel>
+
+                            <Button Style="{StaticResource BotaoLinha}" Content="Trocar a imagem…" Command="{Binding EscolherImagemCommand}" Margin="0,8,0,0" HorizontalAlignment="Left"
+                                    Visibility="{Binding FerramentaEhImagem, Converter={StaticResource Visivel}}" />
+                            <Button Style="{StaticResource BotaoSecundario}" Content="Apagar o item selecionado" Command="{Binding ApagarItemCommand}" Margin="0,8,0,0"
+                                    Visibility="{Binding TemSelecionado, Converter={StaticResource Visivel}}" ToolTip="Delete" />
+
+                            <!-- Texto -->
+                            <StackPanel Margin="0,16,0,0" Visibility="{Binding MostrarTexto, Converter={StaticResource Visivel}}">
+                                <TextBlock Text="Texto" Style="{StaticResource Rotulo}" />
+                                <TextBox x:Name="CaixaTexto" Text="{Binding TextoSelecionado, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60"
+                                         IsEnabled="{Binding SelecionadoEhTexto}" AutomationProperties.Name="Texto do item" />
+                                <DockPanel Margin="0,8,0,0">
+                                    <TextBlock Text="Tamanho" Style="{StaticResource Texto2}" VerticalAlignment="Center" Width="70" />
+                                    <ComboBox IsEditable="True" Text="{Binding TamanhoTexto, UpdateSourceTrigger=LostFocus}" Width="70" HorizontalAlignment="Left" AutomationProperties.Name="Tamanho da letra">
+                                        <ComboBoxItem Content="8" /><ComboBoxItem Content="9" /><ComboBoxItem Content="10" /><ComboBoxItem Content="11" />
+                                        <ComboBoxItem Content="12" /><ComboBoxItem Content="14" /><ComboBoxItem Content="16" /><ComboBoxItem Content="20" /><ComboBoxItem Content="24" />
+                                    </ComboBox>
+                                    <ToggleButton Content="N" FontWeight="Bold" IsChecked="{Binding NegritoTexto}" ToolTip="Negrito" Width="34" Margin="8,0,0,0" AutomationProperties.Name="Negrito" />
+                                </DockPanel>
+                                <DockPanel Margin="0,8,0,0">
+                                    <TextBlock Text="Cor" Style="{StaticResource Texto2}" VerticalAlignment="Center" Width="70" />
+                                    <ComboBox ItemsSource="{x:Static vm:EditorPdfVm.Cores}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding CorTexto}" AutomationProperties.Name="Cor do texto" />
+                                </DockPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <TextBlock Text="Alinhar" Style="{StaticResource Texto2}" VerticalAlignment="Center" Width="70" />
+                                    <RadioButton GroupName="AlinhaTexto" Content="Esq." IsChecked="{Binding AlinhamentoTexto, Converter={StaticResource EnumIgual}, ConverterParameter=Esquerda}" Margin="0,0,8,0" />
+                                    <RadioButton GroupName="AlinhaTexto" Content="Centro" IsChecked="{Binding AlinhamentoTexto, Converter={StaticResource EnumIgual}, ConverterParameter=Centro}" Margin="0,0,8,0" />
+                                    <RadioButton GroupName="AlinhaTexto" Content="Dir." IsChecked="{Binding AlinhamentoTexto, Converter={StaticResource EnumIgual}, ConverterParameter=Direita}" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Formas e marcas -->
+                            <StackPanel Margin="0,16,0,0" Visibility="{Binding MostrarForma, Converter={StaticResource Visivel}}">
+                                <TextBlock Text="Cor da forma" Style="{StaticResource Rotulo}" />
+                                <ComboBox ItemsSource="{x:Static vm:EditorPdfVm.Cores}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding CorForma}" AutomationProperties.Name="Cor da forma" />
+                                <TextBlock Text="As marcas (✓ ✗ ●) usam a cor do texto." Style="{StaticResource Texto2}" FontSize="12" Margin="0,4,0,0" />
+                                <TextBlock Text="Espessura" Style="{StaticResource Rotulo}" Margin="0,8,0,0" />
+                                <Slider Minimum="0.5" Maximum="6" Value="{Binding EspessuraForma}" TickFrequency="0.5" IsSnapToTickEnabled="True" AutomationProperties.Name="Espessura da linha" />
+                            </StackPanel>
+
+                            <!-- Carimbo -->
+                            <StackPanel Margin="0,16,0,0" Visibility="{Binding MostrarCarimbo, Converter={StaticResource Visivel}}">
+                                <TextBlock Text="Carimbo de identificação" Style="{StaticResource TituloPainel}" Margin="0,0,0,4" />
+                                <TextBlock Style="{StaticResource Texto2}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"
+                                           Text="Só identifica quem assina. Tudo é opcional: linha vazia não aparece. A assinatura é feita por cima, no papel ou na versão digital." />
+                                <TextBlock Text="Nome" Style="{StaticResource Rotulo}" />
+                                <TextBox Text="{Binding CarimboNome, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nome no carimbo" />
+                                <TextBlock Text="Cargo ou função" Style="{StaticResource Rotulo}" Margin="0,6,0,0" />
+                                <TextBox Text="{Binding CarimboCargo, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Cargo no carimbo" />
+                                <Grid Margin="0,6,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Rótulo" Style="{StaticResource Rotulo}" ToolTip="Ex.: RF, Matrícula, CREA" />
+                                        <TextBox Text="{Binding CarimboRotulo, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Rótulo do número" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Número" Style="{StaticResource Rotulo}" />
+                                        <TextBox Text="{Binding CarimboNumero, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Número do documento" />
+                                    </StackPanel>
+                                </Grid>
+                                <WrapPanel Margin="0,8,0,0">
+                                    <CheckBox Content="Moldura" IsChecked="{Binding CarimboMoldura}" Margin="0,0,12,4" />
+                                    <CheckBox Content="Linha para assinar" IsChecked="{Binding CarimboLinha}" Margin="0,0,12,4" />
+                                    <CheckBox Content="Centralizado" IsChecked="{Binding CarimboCentralizado}" Margin="0,0,12,4" />
+                                </WrapPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                    <TextBlock Text="Letra" Style="{StaticResource Texto2}" VerticalAlignment="Center" Width="50" />
+                                    <RadioButton GroupName="LetraCarimbo" Content="Pequena" IsChecked="{Binding CarimboLetra, Converter={StaticResource EnumIgual}, ConverterParameter=Pequeno}" Margin="0,0,8,0" />
+                                    <RadioButton GroupName="LetraCarimbo" Content="Média" IsChecked="{Binding CarimboLetra, Converter={StaticResource EnumIgual}, ConverterParameter=Medio}" Margin="0,0,8,0" />
+                                    <RadioButton GroupName="LetraCarimbo" Content="Grande" IsChecked="{Binding CarimboLetra, Converter={StaticResource EnumIgual}, ConverterParameter=Grande}" />
+                                </StackPanel>
+                                <TextBlock Text="Onde pôr" Style="{StaticResource Rotulo}" Margin="0,8,0,0" />
+                                <RadioButton GroupName="OndeCarimbo" Content="Só nesta página" IsChecked="{Binding OndeCarimbo, Converter={StaticResource EnumIgual}, ConverterParameter=SoNestaPagina}" />
+                                <RadioButton GroupName="OndeCarimbo" Content="Na última página" IsChecked="{Binding OndeCarimbo, Converter={StaticResource EnumIgual}, ConverterParameter=NaUltimaPagina}" />
+                                <RadioButton GroupName="OndeCarimbo" Content="Em todas as páginas" IsChecked="{Binding OndeCarimbo, Converter={StaticResource EnumIgual}, ConverterParameter=EmTodasAsPaginas}" />
+
+                                <DockPanel Margin="0,12,0,0">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource BotaoLinha}" Content="Guardar modelo" Command="{Binding SalvarCarimboCommand}" Margin="8,0,0,0" />
+                                    <TextBox Text="{Binding CarimboApelido, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Apelido do modelo" ToolTip="Apelido do modelo (ex.: Meu carimbo)" />
+                                </DockPanel>
+                                <TextBlock Text="Meus carimbos (só neste computador)" Style="{StaticResource Rotulo}" Margin="0,12,0,0" />
+                                <TextBlock Text="Nenhum modelo guardado." Style="{StaticResource Texto2}" FontSize="12"
+                                           Visibility="{Binding MeusCarimbos.Count, Converter={StaticResource VisivelSeNao}}" />
+                                <ItemsControl ItemsSource="{Binding MeusCarimbos}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,0,0,4">
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource BotaoLinha}" Content="✕" ToolTip="Apagar o modelo" AutomationProperties.Name="Apagar o modelo"
+                                                        Command="{Binding DataContext.ApagarCarimboCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource BotaoLinha}" Content="Usar" Margin="0,0,4,0"
+                                                        Command="{Binding DataContext.UsarCarimboCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                <TextBlock Text="{Binding Apelido}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Nome}" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!-- Formulario -->
+                            <StackPanel Margin="0,16,0,0" Visibility="{Binding TemCampos, Converter={StaticResource Visivel}}">
+                                <TextBlock Text="Formulário" Style="{StaticResource TituloPainel}" Margin="0,0,0,4" />
+                                <TextBlock Style="{StaticResource Texto2}" FontSize="12" TextWrapping="Wrap"
+                                           Text="Preencha os campos direto na página. Ao salvar, eles ficam fixos (como impresso)." />
+                                <CheckBox Content="Mudar os campos de lugar" IsChecked="{Binding MoverCampos}" Margin="0,6,0,0" />
+                            </StackPanel>
+
+                            <!-- Avisos de documento oficial -->
+                            <ItemsControl ItemsSource="{Binding Avisos}" Margin="0,16,0,0" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{StaticResource LaranjaClaro}" CornerRadius="6" Padding="10,8" Margin="0,0,0,6">
+                                            <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" />
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+
+            <!-- Previa do arquivo novo -->
+            <Border Grid.Row="0" Grid.RowSpan="2" Style="{StaticResource Painel}" Padding="12" Margin="0,0,0,0"
+                    Visibility="{Binding MostrandoPrevia, Converter={StaticResource Visivel}}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Prévia do arquivo novo" Style="{StaticResource TituloPainel}" Margin="0,0,0,8" />
+                    <t:VisualizadorPdf DataContext="{Binding Previa}" />
+                </DockPanel>
+            </Border>
+
+            <!-- Rodape -->
+            <Border Grid.Row="2" Style="{StaticResource Painel}" Margin="0,12,0,0" Padding="16,12">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Margin="8,0,0,0" Command="{Binding SalvarCommand}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource BotaoPrimario}">
+                                <Setter Property="Content" Value="Ver como fica e salvar" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding MostrandoPrevia}" Value="True">
+                                        <Setter Property="Content" Value="Salvar a cópia editada" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource BotaoSecundario}" Content="Voltar e editar" Margin="8,0,0,0" Command="{Binding VoltarParaEdicaoCommand}"
+                            Visibility="{Binding MostrandoPrevia, Converter={StaticResource Visivel}}" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource BotaoLinha}" Content="Fechar" Margin="8,0,0,0" Command="{Binding FecharArquivoCommand}" ToolTip="Fecha sem salvar (pergunta se houver mudança)" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource BotaoLinha}" Content="Mostrar na pasta" Margin="8,0,0,0" Command="{Binding MostrarSalvoCommand}"
+                            Visibility="{Binding Salvo, Converter={StaticResource VisivelSe}}" />
+                    <TextBlock Text="{Binding Mensagem}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -277,6 +277,41 @@ public class TelasDeVerdadeTests
             pdf.Adicionar(Directory.GetFiles(trabalho, "Fotos*.pdf"));
             Fotografar(janela, saida, "48-pdf-para-excel");
 
+            // Previa das paginas (Separar clicando nas miniaturas) e Ver e editar PDF
+            string pdfDasFotos = Directory.GetFiles(trabalho, "Fotos*.pdf")[0];
+            pdf.Ferramenta = FerramentaPdf.Separar;
+            pdf.Adicionar([pdfDasFotos]);
+            pdf.VerPaginas = true;
+            Esperar(() => pdf.Previa.Paginas.Count > 0 && pdf.Previa.Paginas.All(p => p.Miniatura is not null) && pdf.Previa.Atual?.Grande is not null);
+            pdf.Previa.ClicarMiniaturaCommand.Execute(pdf.Previa.Paginas[0]);
+            Assert.Equal("1", pdf.Intervalos);
+            Fotografar(janela, saida, "48b-pdf-separar-clicando-nas-paginas");
+            pdf.VerPaginas = false;
+
+            pdf.Ferramenta = FerramentaPdf.Editar;
+            Fotografar(janela, saida, "48c-pdf-editar-vazio");
+            var abrindo = pdf.AbrirNoEditorAsync(pdfDasFotos);
+            Esperar(() => abrindo.IsCompleted && pdf.Editor.Visualizador.Atual?.Grande is not null);
+            var editor = pdf.Editor;
+            editor.Ferramenta = FerramentaEditor.Texto;
+            editor.ClicarNaPagina(60, 60);
+            editor.TextoSelecionado = "Conferido em campo";
+            editor.Ferramenta = FerramentaEditor.Certo;
+            editor.ClicarNaPagina(300, 200);
+            editor.Ferramenta = FerramentaEditor.Retangulo;
+            editor.ArrastarNaPagina(100, 300, 400, 420);
+            editor.Carimbo = new Spobras.Documentos.Pdf.CarimboIdentificacao { Nome = "Fulano de Tal", Cargo = "Fiscal", RotuloDocumento = "RF", NumeroDocumento = "000.000-0" };
+            editor.Ferramenta = FerramentaEditor.Carimbo;
+            editor.ClicarNaPagina(400, 700);
+            Fotografar(janela, saida, "48d-pdf-editar-carimbo");
+            var previa = editor.VerPreviaCommand.ExecuteAsync(null);
+            Esperar(() => previa.IsCompleted && editor.Previa.Atual?.Grande is not null);
+            Assert.True(editor.MostrandoPrevia, editor.Mensagem);
+            Fotografar(janela, saida, "48e-pdf-editar-previa");
+            editor.VoltarParaEdicaoCommand.Execute(null);
+            editor.Fechar(perguntar: false);
+            pdf.Ferramenta = FerramentaPdf.Juntar;
+
             // Cronograma: vazio, com linhas (uma impedida) e ajustes por mes
             principal.Navegar(CronogramaVm.Modulo);
             var cronograma = (CronogramaVm)principal.PaginaAtual!;

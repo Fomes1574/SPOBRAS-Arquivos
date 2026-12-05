@@ -16,6 +16,7 @@
             <t:Iguais x:Key="Iguais" />
             <t:CaminhoParaImagem x:Key="Imagem" />
             <t:AlturaQueSobra x:Key="AlturaQueSobra" />
+            <t:PaginaParaImagem x:Key="PaginaImagem" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

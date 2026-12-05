@@ -169,6 +169,43 @@ public sealed partial class EditorPdfVm : ObservableObject, IDisposable
     [ObservableProperty]
     private OndeCarimbo _ondeCarimbo = OndeCarimbo.SoNestaPagina;
 
+    // Campos do carimbo para a tela (o carimbo e imutavel; cada mudanca troca o registro inteiro).
+    public string CarimboApelido { get => Carimbo.Apelido; set => Carimbo = Carimbo with { Apelido = value }; }
+    public string CarimboNome { get => Carimbo.Nome; set => Carimbo = Carimbo with { Nome = value }; }
+    public string CarimboCargo { get => Carimbo.Cargo; set => Carimbo = Carimbo with { Cargo = value }; }
+    public string CarimboRotulo { get => Carimbo.RotuloDocumento; set => Carimbo = Carimbo with { RotuloDocumento = value }; }
+    public string CarimboNumero { get => Carimbo.NumeroDocumento; set => Carimbo = Carimbo with { NumeroDocumento = value }; }
+    public bool CarimboMoldura { get => Carimbo.Moldura; set => Carimbo = Carimbo with { Moldura = value }; }
+    public bool CarimboLinha { get => Carimbo.LinhaAssinatura; set => Carimbo = Carimbo with { LinhaAssinatura = value }; }
+    public bool CarimboCentralizado { get => Carimbo.Centralizado; set => Carimbo = Carimbo with { Centralizado = value }; }
+    public TamanhoLetraCarimbo CarimboLetra { get => Carimbo.Letra; set => Carimbo = Carimbo with { Letra = value }; }
+
+    /// <summary>Linhas do carimbo como vao aparecer (so as preenchidas).</summary>
+    public IReadOnlyList<(string Texto, bool Negrito)> LinhasDoCarimbo => Carimbo.Linhas();
+
+    partial void OnCarimboChanged(CarimboIdentificacao value)
+    {
+        foreach (string nome in new[] { nameof(CarimboApelido), nameof(CarimboNome), nameof(CarimboCargo), nameof(CarimboRotulo), nameof(CarimboNumero),
+                     nameof(CarimboMoldura), nameof(CarimboLinha), nameof(CarimboCentralizado), nameof(CarimboLetra), nameof(LinhasDoCarimbo) })
+        {
+            OnPropertyChanged(nome);
+        }
+
+        // Carimbo selecionado na pagina acompanha o que se digita (mantem o centro).
+        _ultimoDigitado = null;
+        MudarSelecionado(i =>
+        {
+            if (i is not CarimboSobre c || c.Carimbo == value)
+            {
+                return i;
+            }
+
+            var (w, h) = value.Medir();
+            double k = c.Largura / Math.Max(1, c.Carimbo.Medir().Largura);
+            return c with { Carimbo = value, X = c.X + (c.Largura - w * k) / 2, Y = c.Y + (c.Altura - h * k) / 2, Largura = w * k, Altura = h * k };
+        });
+    }
+
     /// <summary>Imagem escolhida para a ferramenta Imagem.</summary>
     [ObservableProperty]
     private string? _imagemEscolhida;
@@ -179,6 +216,16 @@ public sealed partial class EditorPdfVm : ObservableObject, IDisposable
     public bool TemSelecionado => Selecionado is not null;
     public ItemEditor? ItemSelecionado => Selecionado is { } id ? Estado.Itens.FirstOrDefault(i => i.Id == id) : null;
     public bool SelecionadoEhTexto => ItemSelecionado?.Item is TextoSobre or CorretivoSobre;
+    public bool SelecionadoEhCarimbo => ItemSelecionado?.Item is CarimboSobre;
+    public bool SelecionadoEhForma => ItemSelecionado?.Item is FormaSobre or MarcaSobre;
+    public bool TemCampos => Estado.Campos.Count > 0;
+
+    /// <summary>Painel de texto: ao escrever texto, data ou corrigir trecho, ou com um texto selecionado.</summary>
+    public bool MostrarTexto => SelecionadoEhTexto || Ferramenta is FerramentaEditor.Texto or FerramentaEditor.Data or FerramentaEditor.Corretivo;
+    public bool MostrarForma => SelecionadoEhForma || Ferramenta is FerramentaEditor.Retangulo or FerramentaEditor.Elipse or FerramentaEditor.Linha
+        or FerramentaEditor.Seta or FerramentaEditor.Livre or FerramentaEditor.Certo or FerramentaEditor.Errado or FerramentaEditor.Ponto;
+    public bool FerramentaEhImagem => Ferramenta == FerramentaEditor.Imagem;
+    public bool MostrarCarimbo => SelecionadoEhCarimbo || Ferramenta == FerramentaEditor.Carimbo;
     public int TotalDePaginas => Estado.Paginas.Count;
     public string Titulo => Arquivo is null ? "Editar PDF" : Path.GetFileName(Arquivo);
 
@@ -256,6 +303,7 @@ public sealed partial class EditorPdfVm : ObservableObject, IDisposable
     private Task SincronizarAsync()
     {
         OnPropertyChanged(nameof(TemArquivo));
+        OnPropertyChanged(nameof(TemCampos));
         OnPropertyChanged(nameof(TotalDePaginas));
         OnPropertyChanged(nameof(Titulo));
         OnPropertyChanged(nameof(PodeDesfazer));
@@ -803,11 +851,45 @@ public sealed partial class EditorPdfVm : ObservableObject, IDisposable
         }
     }
 
+    partial void OnFerramentaChanged(FerramentaEditor value)
+    {
+        if (value == FerramentaEditor.Imagem && ImagemEscolhida is null)
+        {
+            EscolherImagem();
+            if (ImagemEscolhida is null)
+            {
+                Ferramenta = FerramentaEditor.Selecionar; // desistiu de escolher
+                return;
+            }
+        }
+
+        OnPropertyChanged(nameof(MostrarTexto));
+        OnPropertyChanged(nameof(MostrarForma));
+        OnPropertyChanged(nameof(MostrarCarimbo));
+        OnPropertyChanged(nameof(FerramentaEhImagem));
+        Mensagem = value switch
+        {
+            FerramentaEditor.Texto => "Clique onde o texto vai ficar (ou arraste para escolher a largura).",
+            FerramentaEditor.Data => "Clique onde a data de hoje vai ficar.",
+            FerramentaEditor.Certo or FerramentaEditor.Errado or FerramentaEditor.Ponto => "Clique nos lugares da marca. Para parar, use Selecionar.",
+            FerramentaEditor.Carimbo => "Preencha o carimbo ao lado e clique onde ele vai ficar.",
+            FerramentaEditor.Retangulo or FerramentaEditor.Elipse or FerramentaEditor.Linha or FerramentaEditor.Seta or FerramentaEditor.Realce => "Arraste na página para desenhar.",
+            FerramentaEditor.Livre => "Desenhe com o mouse segurando o botão.",
+            FerramentaEditor.Corretivo => "Arraste sobre o trecho que vai ser coberto e digite o texto certo.",
+            _ => Mensagem,
+        };
+    }
+
     partial void OnSelecionadoChanged(Guid? value)
     {
         OnPropertyChanged(nameof(TemSelecionado));
         OnPropertyChanged(nameof(ItemSelecionado));
         OnPropertyChanged(nameof(SelecionadoEhTexto));
+        OnPropertyChanged(nameof(SelecionadoEhCarimbo));
+        OnPropertyChanged(nameof(SelecionadoEhForma));
+        OnPropertyChanged(nameof(MostrarTexto));
+        OnPropertyChanged(nameof(MostrarForma));
+        OnPropertyChanged(nameof(MostrarCarimbo));
         _mudandoSelecao = true;
         switch (ItemSelecionado?.Item)
         {
@@ -821,6 +903,13 @@ public sealed partial class EditorPdfVm : ObservableObject, IDisposable
             case CorretivoSobre c:
                 TextoSelecionado = c.Texto;
                 TamanhoTexto = c.Tamanho;
+                break;
+            case CarimboSobre cs:
+                Carimbo = cs.Carimbo;
+                break;
+            case FormaSobre f:
+                CorForma = f.Tipo == TipoForma.Realce ? CorForma : f.Cor;
+                EspessuraForma = f.Espessura;
                 break;
         }
 
@@ -1342,6 +1431,43 @@ public sealed partial class EditorPdfVm : ObservableObject, IDisposable
 
     [ObservableProperty]
     private string? _salvo;
+
+    [RelayCommand]
+    private async Task AbrirOutroAsync()
+    {
+        if (_dialogos.EscolherArquivos("Escolha o PDF para editar", "Arquivos PDF|*.pdf", PastaDestino).FirstOrDefault() is not { } arquivo)
+        {
+            return;
+        }
+
+        if (TemArquivo && !Fechar())
+        {
+            return;
+        }
+
+        await AbrirAsync(arquivo);
+    }
+
+    [RelayCommand]
+    private void FecharArquivo() => Fechar();
+
+    [RelayCommand]
+    private void MostrarSalvo()
+    {
+        if (Salvo is not null)
+        {
+            _dialogos.MostrarNaPasta(Salvo);
+        }
+    }
+
+    /// <summary>Empurra o item selecionado (setas do teclado).</summary>
+    public void Empurrar(double dx, double dy)
+    {
+        if (ItemSelecionado is { } sel)
+        {
+            MoverItem(sel.Id, sel.Item.X + dx, sel.Item.Y + dy);
+        }
+    }
 
     /// <summary>Pasta onde salvar (a da tela PDF); nula = a do original.</summary>
     public string? PastaDestino { get; set; }

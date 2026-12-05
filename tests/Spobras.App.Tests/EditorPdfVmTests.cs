@@ -334,3 +334,101 @@ public class EditorPdfVmTests : ComApp
         Assert.Equal("", Array.Empty<int>().ToIntervalos());
     }
 }
+
+/// <summary>Previa nas ferramentas da tela PDF.</summary>
+public class PdfPreviaTests : ComApp
+{
+    private string Pdf(string nome, int paginas)
+    {
+        string caminho = Em("Downloads", nome);
+        using var doc = new PdfDocument();
+        for (int i = 0; i < paginas; i++)
+        {
+            var p = doc.AddPage();
+            if (i == 0)
+            {
+                p.Orientation = PdfSharp.PageOrientation.Landscape; // tamanhos misturados
+            }
+        }
+
+        doc.Save(caminho);
+        return caminho;
+    }
+
+    private PdfVm Novo() => new(Dialogos, Operacoes, Preferencias, ui: new InterfaceDireta(), carimbos: new ServicoCarimbos(Em("dados")), pastaTemporaria: Em("temp"));
+
+    [Fact]
+    public async Task Juntar_mostra_as_paginas_na_ordem_da_lista()
+    {
+        var vm = Novo();
+        string a = Pdf("a.pdf", 2), b = Pdf("b.pdf", 3);
+        vm.Adicionar([a, b]);
+        vm.VerPaginas = true;
+        await vm.AtualizarPreviaAsync();
+        Assert.Equal(5, vm.Previa.Paginas.Count);
+        Assert.Equal(a, vm.Previa.Paginas[0].Arquivo);
+        Assert.True(vm.Previa.Paginas[0].Largura > vm.Previa.Paginas[0].Altura); // deitada
+
+        vm.DescerCommand.Execute(vm.Entradas[0]);
+        await vm.AtualizarPreviaAsync();
+        Assert.Equal(b, vm.Previa.Paginas[0].Arquivo);
+        Assert.Contains("junto", vm.TituloPrevia);
+    }
+
+    [Fact]
+    public async Task Separar_clicando_nas_paginas_preenche_os_intervalos()
+    {
+        var vm = Novo();
+        vm.Ferramenta = FerramentaPdf.Separar;
+        vm.Adicionar([Pdf("Anexo.pdf", 6)]);
+        vm.VerPaginas = true;
+        await vm.AtualizarPreviaAsync();
+        Assert.True(vm.Previa.ModoMarcar);
+
+        foreach (int i in new[] { 0, 1, 2, 4 })
+        {
+            vm.Previa.ClicarMiniaturaCommand.Execute(vm.Previa.Paginas[i]);
+        }
+
+        Assert.False(vm.SepararCadaPagina);
+        Assert.Equal("1-3, 5", vm.Intervalos);
+        Assert.Contains(vm.Avisos, a => a.Texto.Contains("2 arquivos"));
+    }
+
+    [Fact]
+    public async Task Ver_como_fica_mostra_copia_de_teste_sem_criar_arquivo_no_destino()
+    {
+        var vm = Novo();
+        vm.Ferramenta = FerramentaPdf.LogoENumeracao;
+        vm.Adicionar([Pdf("Laudo.pdf", 3)]);
+        int antes = Directory.GetFiles(vm.PastaDestino).Length;
+
+        await vm.VerComoFicaCommand.ExecuteAsync(null);
+        Assert.True(vm.VerPaginas);
+        Assert.NotNull(vm.CopiaDaPrevia);
+        Assert.StartsWith(Em("temp"), vm.CopiaDaPrevia);
+        Assert.Equal(3, vm.Previa.Paginas.Count);
+        using (var lido = DocumentoVisualizado.Abrir(vm.CopiaDaPrevia!))
+        {
+            Assert.Contains("Página 1 de 3", lido.Texto(0));
+        }
+
+        Assert.Equal(antes, Directory.GetFiles(vm.PastaDestino).Length);
+
+        // De novo: a copia anterior e trocada (sem acumular na pasta temporaria).
+        await vm.VerComoFicaCommand.ExecuteAsync(null);
+        Assert.Single(Directory.GetFiles(Em("temp"), "como-fica-*.pdf"));
+    }
+
+    [Fact]
+    public async Task Editar_abre_o_pdf_arrastado_no_editor()
+    {
+        var vm = Novo();
+        vm.Ferramenta = FerramentaPdf.Editar;
+        Assert.True(vm.EhEditar);
+        Assert.False(vm.PodeVerPaginas);
+        Assert.True(await vm.AbrirNoEditorAsync(Pdf("Ficha.pdf", 2)));
+        Assert.Equal(2, vm.Editor.TotalDePaginas);
+        Assert.Empty(vm.Entradas);
+    }
+}

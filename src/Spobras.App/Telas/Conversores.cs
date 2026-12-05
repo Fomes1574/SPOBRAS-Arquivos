@@ -137,3 +137,21 @@ public sealed class AlturaQueSobra : IMultiValueConverter
 
     public object[] ConvertBack(object? value, Type[] targetTypes, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }
+
+/// <summary>Pagina desenhada pelo PDFium (BGRA) vira imagem da tela.</summary>
+public sealed class PaginaParaImagem : IValueConverter
+{
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is not Spobras.Documentos.Pdf.PaginaDesenhada p || p.Largura <= 0 || p.Altura <= 0)
+        {
+            return null;
+        }
+
+        var imagem = BitmapSource.Create(p.Largura, p.Altura, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, p.Pixels, p.Passo);
+        imagem.Freeze();
+        return imagem;
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}

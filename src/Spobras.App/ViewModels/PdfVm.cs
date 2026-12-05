@@ -19,6 +19,7 @@ public enum FerramentaPdf
     Reduzir,
     LogoENumeracao,
     ParaExcel,
+    Editar,
 }
 
 public sealed record EntradaPdfVm(string Caminho, string Detalhe)
@@ -48,8 +49,14 @@ public sealed partial class PdfVm : TelaVm
 
     private readonly IOcr? _ocr;
 
-    public PdfVm(IDialogos dialogos, ServicoOperacoes operacoes, ServicoPreferencias preferencias, Func<string?>? logo = null, IOcr? ocr = null)
+    public PdfVm(IDialogos dialogos, ServicoOperacoes operacoes, ServicoPreferencias preferencias, Func<string?>? logo = null, IOcr? ocr = null,
+        IInterface? ui = null, ServicoCarimbos? carimbos = null, string? pastaTemporaria = null)
     {
+        ui ??= new InterfaceDireta();
+        _pastaTemporaria = pastaTemporaria ?? Path.Combine(Path.GetTempPath(), "ArquivosSPOBRAS", "pdf-" + Guid.NewGuid().ToString("N")[..8]);
+        Previa = new VisualizadorVm(ui);
+        Previa.MarcadasMudaram += AoMarcarPaginas;
+        Editor = new EditorPdfVm(dialogos, operacoes, carimbos ?? new ServicoCarimbos(_pastaTemporaria), ui, Path.Combine(_pastaTemporaria, "editor"));
         _ocr = ocr;
         _logo = logo ?? (() => null);
         _dialogos = dialogos;
@@ -60,6 +67,151 @@ public sealed partial class PdfVm : TelaVm
     }
 
     public override string Titulo => "PDF";
+
+    private readonly string _pastaTemporaria;
+    private string? _copiaDaPrevia;
+
+    /// <summary>Paginas dos arquivos da lista (ou da copia de teste em "Ver como fica").</summary>
+    public VisualizadorVm Previa { get; }
+
+    /// <summary>Ferramenta Editar PDF.</summary>
+    public EditorPdfVm Editor { get; }
+
+    /// <summary>Mostra as paginas ao lado da lista.</summary>
+    [ObservableProperty]
+    private bool _verPaginas;
+
+    [ObservableProperty]
+    private string _tituloPrevia = "";
+
+    public bool EhEditar => Ferramenta == FerramentaPdf.Editar;
+    public bool PodeVerPaginas => Ferramenta is not (FerramentaPdf.FotosEmPdf or FerramentaPdf.Editar);
+    public bool MostrarVerComoFica => PodeVerComoFica && TemEntradas;
+    public bool PodeVerComoFica => Ferramenta is FerramentaPdf.LogoENumeracao or FerramentaPdf.Reduzir;
+
+    partial void OnVerPaginasChanged(bool value) => _ = AtualizarPreviaAsync();
+
+    /// <summary>Atualiza a previa com as paginas da lista, na ordem (Juntar mostra o resultado na ordem certa).</summary>
+    public Task AtualizarPreviaAsync()
+    {
+        _copiaDaPrevia = null;
+        Previa.ModoMarcar = EhSeparar;
+        if (!VerPaginas || !PodeVerPaginas)
+        {
+            Previa.Fechar();
+            return Task.CompletedTask;
+        }
+
+        var pdfs = Entradas.Select(e => e.Caminho).Where(c => Path.GetExtension(c).Equals(".pdf", StringComparison.OrdinalIgnoreCase)).ToList();
+        TituloPrevia = Ferramenta switch
+        {
+            FerramentaPdf.Juntar => "Como vai ficar o PDF junto",
+            FerramentaPdf.Separar => "Clique nas páginas para escolher o que separar",
+            _ => "Páginas",
+        };
+        return Previa.AbrirAsync(pdfs);
+    }
+
+    private void AoMarcarPaginas()
+    {
+        if (!EhSeparar)
+        {
+            return;
+        }
+
+        string marcadas = Previa.MarcadasComoIntervalos();
+        if (marcadas.Length > 0)
+        {
+            SepararCadaPagina = false;
+        }
+
+        Intervalos = marcadas;
+    }
+
+    /// <summary>Faz uma copia de teste do primeiro arquivo (logo e numero, ou reduzido) e mostra na previa. Nada vai para a pasta de destino.</summary>
+    [RelayCommand]
+    private async Task VerComoFicaAsync()
+    {
+        if (Entradas.Count == 0 || !PodeVerComoFica)
+        {
+            return;
+        }
+
+        string entrada = Entradas[0].Caminho;
+        Directory.CreateDirectory(_pastaTemporaria);
+        LimparCopiasDeTeste();
+        string copia = Path.Combine(_pastaTemporaria, $"como-fica-{Guid.NewGuid():N}.pdf");
+        var carimbo = OpcoesDoCarimbo();
+        var (lado, qualidade) = LadoEQualidade();
+        bool reduzir = EhReduzir;
+        Ocupado = true;
+        try
+        {
+            string? nota = await Task.Run(() =>
+            {
+                if (!reduzir)
+                {
+                    CarimboPdf.Carimbar(entrada, copia, carimbo);
+                    return null;
+                }
+
+                var r = FerramentasPdf.Reduzir(entrada, copia, lado, qualidade);
+                return r.Reduziu
+                    ? $"De {Tamanho.Formatar(r.TamanhoOriginal)} para {Tamanho.Formatar(r.TamanhoNovo)}. Confira a nitidez das fotos."
+                    : "Este PDF já está otimizado: não fica menor.";
+            });
+            if (!File.Exists(copia))
+            {
+                Orientar(nota ?? "");
+                return;
+            }
+
+            VerPaginas = true;
+            await Previa.AbrirAsync([copia]);
+            _copiaDaPrevia = copia;
+            TituloPrevia = $"Como fica “{Path.GetFileName(entrada)}” (cópia de teste, não salva)";
+            Orientar(nota ?? "Prévia da cópia com a marca. O arquivo de verdade só é criado no botão abaixo.");
+        }
+        catch (Exception ex) when (ex is PdfInvalidoException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            ResultadoComFalha = true;
+            Resultado = ex.Message;
+        }
+        finally
+        {
+            Ocupado = false;
+        }
+    }
+
+    /// <summary>Apaga as copias de teste antigas (so as que o proprio app fez na pasta temporaria dele).</summary>
+    private void LimparCopiasDeTeste()
+    {
+        foreach (string antiga in Directory.EnumerateFiles(_pastaTemporaria, "como-fica-*.pdf"))
+        {
+            try
+            {
+                File.Delete(antiga);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Ainda aberta na previa: fica para a proxima vez.
+            }
+        }
+    }
+
+    /// <summary>Copia de teste mostrada agora (para os testes).</summary>
+    public string? CopiaDaPrevia => _copiaDaPrevia;
+
+    private OpcoesCarimbo OpcoesDoCarimbo() => new()
+    {
+        Numerar = Numerar,
+        PosicaoNumero = PosicaoNumero,
+        Logo = ComLogo ? _logo() : null,
+        PosicaoLogo = PosicaoLogo,
+        APartirDa = PaginaInicial() ?? 1,
+    };
+
+    private (int Lado, int Qualidade) LadoEQualidade() => Qualidade switch { QualidadeFotos.Alta => (2000, 85), QualidadeFotos.Media => (1400, 70), _ => (1000, 55) };
 
     public ObservableCollection<EntradaPdfVm> Entradas { get; } = [];
     public ObservableCollection<AvisoVm> Avisos { get; } = [];
@@ -131,12 +283,13 @@ public sealed partial class PdfVm : TelaVm
         Entradas.Clear();
         NomeSaida = "";
         Resultado = "";
-        foreach (string nome in new[] { nameof(EhJuntar), nameof(EhSeparar), nameof(EhFotos), nameof(EhReduzir), nameof(PedeNome), nameof(PodeOrdenar), nameof(EhCarimbo), nameof(EhParaExcel), nameof(TemLogo) })
+        foreach (string nome in new[] { nameof(EhJuntar), nameof(EhSeparar), nameof(EhFotos), nameof(EhReduzir), nameof(PedeNome), nameof(PodeOrdenar), nameof(EhCarimbo), nameof(EhParaExcel), nameof(TemLogo), nameof(EhEditar), nameof(PodeVerPaginas), nameof(PodeVerComoFica) })
         {
             OnPropertyChanged(nome);
         }
 
         Atualizar();
+        _ = AtualizarPreviaAsync();
     }
 
     partial void OnSepararCadaPaginaChanged(bool value)
@@ -173,11 +326,23 @@ public sealed partial class PdfVm : TelaVm
     {
         string filtro = EhFotos ? "Fotos|*.jpg;*.jpeg;*.png;*.bmp;*.webp;*.gif"
             : EhParaExcel ? "PDF ou imagem escaneada|*.pdf;*.jpg;*.jpeg;*.png;*.bmp;*.tif;*.tiff" : "Arquivos PDF|*.pdf";
-        Adicionar(_dialogos.EscolherArquivos(EhFotos ? "Escolha as fotos" : "Escolha os PDFs", filtro, _preferencias.Atual.PastaTrabalho));
+        Adicionar(_dialogos.EscolherArquivos(EhFotos ? "Escolha as fotos" : EhEditar ? "Escolha o PDF para editar" : "Escolha os PDFs", filtro, _preferencias.Atual.PastaTrabalho));
     }
 
     public void Adicionar(IEnumerable<string> caminhos)
     {
+        if (EhEditar)
+        {
+            var pdfs = caminhos.Where(c => Path.GetExtension(c).Equals(".pdf", StringComparison.OrdinalIgnoreCase)).ToList();
+            if (pdfs.Count > 0)
+            {
+                // Com um PDF aberto, soltar outros insere as paginas deles; sem nenhum, abre o primeiro.
+                _ = Editor.TemArquivo ? Editor.InserirArquivosAsync(pdfs) : AbrirNoEditorAsync(pdfs[0]);
+            }
+
+            return;
+        }
+
         var existentes = new HashSet<string>(Entradas.Select(e => e.Caminho), StringComparer.OrdinalIgnoreCase);
         var problemas = new List<string>();
         foreach (string caminho in caminhos.SelectMany(c => Directory.Exists(c) ? Directory.EnumerateFiles(c).Order(OrdemNatural.Instancia) : (IEnumerable<string>)[c]))
@@ -250,6 +415,20 @@ public sealed partial class PdfVm : TelaVm
         {
             Avisos.Add(new AvisoVm(Gravidade.PrecisaConferir, problema));
         }
+
+        _ = AtualizarPreviaAsync();
+    }
+
+    /// <summary>Abre o PDF no editor (fecha o anterior perguntando se havia mudanca nao salva).</summary>
+    public async Task<bool> AbrirNoEditorAsync(string pdf)
+    {
+        if (Editor.TemArquivo && !Editor.Fechar())
+        {
+            return false;
+        }
+
+        Editor.PastaDestino = PastaDestino;
+        return await Editor.AbrirAsync(pdf);
     }
 
     [RelayCommand]
@@ -257,6 +436,7 @@ public sealed partial class PdfVm : TelaVm
     {
         Entradas.Remove(entrada);
         Atualizar();
+        _ = AtualizarPreviaAsync();
     }
 
     [RelayCommand]
@@ -271,6 +451,7 @@ public sealed partial class PdfVm : TelaVm
         Entradas.Clear();
         NomeSaida = "";
         Atualizar();
+        _ = AtualizarPreviaAsync();
     }
 
     [RelayCommand]
@@ -279,6 +460,7 @@ public sealed partial class PdfVm : TelaVm
         if (_dialogos.EscolherPasta("Salvar em", PastaDestino) is { } pasta)
         {
             PastaDestino = pasta;
+            Editor.PastaDestino = pasta;
             _preferencias.LembrarDestino(Modulo, pasta);
         }
     }
@@ -299,17 +481,10 @@ public sealed partial class PdfVm : TelaVm
             return;
         }
 
-        var carimbo = new OpcoesCarimbo
-        {
-            Numerar = Numerar,
-            PosicaoNumero = PosicaoNumero,
-            Logo = ComLogo ? _logo() : null,
-            PosicaoLogo = PosicaoLogo,
-            APartirDa = PaginaInicial() ?? 1,
-        };
+        var carimbo = OpcoesDoCarimbo();
 
         string Livre(string nome) => Path.Combine(destino, NomeArquivo.Livre(nome, n => File.Exists(Path.Combine(destino, n))));
-        var (lado, qualidade) = Qualidade switch { QualidadeFotos.Alta => (2000, 85), QualidadeFotos.Media => (1400, 70), _ => (1000, 55) };
+        var (lado, qualidade) = LadoEQualidade();
         var intervalos = ferramenta == FerramentaPdf.Separar ? IntervalosDoPdf() : null;
         string nome = NomeSaida.Trim();
         var criados = new List<string>();
@@ -435,6 +610,7 @@ public sealed partial class PdfVm : TelaVm
         {
             Entradas.Clear();
             NomeSaida = "";
+            _ = AtualizarPreviaAsync();
         }
 
         Atualizar();
@@ -466,6 +642,7 @@ public sealed partial class PdfVm : TelaVm
         if (de >= 0 && para >= 0 && para < Entradas.Count)
         {
             Entradas.Move(de, para);
+            _ = AtualizarPreviaAsync();
         }
     }
 
@@ -473,6 +650,7 @@ public sealed partial class PdfVm : TelaVm
     {
         Avisos.Clear();
         OnPropertyChanged(nameof(TemEntradas));
+        OnPropertyChanged(nameof(MostrarVerComoFica));
         int n = Entradas.Count;
         (TituloEntradas, TextoVazio, TextoAdicionar) = Ferramenta switch
         {
@@ -481,6 +659,7 @@ public sealed partial class PdfVm : TelaVm
             FerramentaPdf.FotosEmPdf => ("Fotos na ordem das páginas", "Arraste as fotos para cá", "Adicionar fotos"),
             FerramentaPdf.LogoENumeracao => ("PDFs que vão receber logo ou número", "Arraste os PDFs para cá", "Adicionar PDFs"),
             FerramentaPdf.ParaExcel => ("PDFs e imagens para passar para o Excel", "Arraste PDFs ou fotos de documentos para cá", "Adicionar arquivos"),
+            FerramentaPdf.Editar => ("PDF para editar", "Arraste um PDF para cá", "Abrir PDF"),
             _ => ("PDFs para reduzir", "Arraste os PDFs para cá", "Adicionar PDFs"),
         };
 
@@ -491,6 +670,7 @@ public sealed partial class PdfVm : TelaVm
             FerramentaPdf.FotosEmPdf => n > 0 ? $"Criar PDF com {Formato.Plural(n, "foto", "fotos")}" : "Criar PDF com as fotos",
             FerramentaPdf.LogoENumeracao => n > 1 ? $"Marcar {n} PDFs" : "Marcar o PDF",
             FerramentaPdf.ParaExcel => n > 1 ? $"Gerar {n} planilhas" : "Gerar a planilha",
+            FerramentaPdf.Editar => "Salvar a cópia editada",
             _ => n > 0 ? $"Reduzir {Formato.Plural(n, "PDF", "PDFs")}" : "Reduzir PDFs",
         };
 
