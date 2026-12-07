@@ -122,3 +122,10 @@ Vou implementar o mapeamento e a conferência de “Em licitação” e “A lic
 - **Testei:** todas as suítes no Linux com estresse; CI do Windows.
 - **Cuidado:** em testes, crie páginas com `new PdfPage { Size = PageSize.A4 }` (no Windows dos EUA o padrão é Carta). O PDFium desenha em BGRA; não use a opção 0x10.
 
+
+### 2026-12-07 · Claude · claude/nifty-rubin-qdzzjg
+- **Vou fazer:** PDF com texto ilegível (fontes sem tabela de letras, Type 3): detectar e ler a página desenhada pelo OCR. Vou mexer em `src/Spobras.Documentos/Pdf/TextoPdf.cs`, `TabelaPdf.cs` e nos avisos de `PdfVm.cs`.
+- **Fiz:** PDF com texto ilegível (fonte sem tabela de letras) é detectado (`LegibilidadePdf.cs`) e lido pelo OCR sobre a página desenhada pelo PDFium, no PDF para Excel e em `TextoPdf.Extrair`. Modo formulário no alinhamento (`TabelaPdf.Formulario`, `LinhaDeFormulario`): as páginas sem grade agora são montadas depois do laço, todas juntas. Aviso novo em `PdfVm.cs`.
+- **Testei:** todas as suítes no Linux com estresse; OCR do Windows no CI.
+- **Cuidado:** `PorAlinhamento` não é mais chamado dentro do laço de `TabelaPdf.Ler` (vai para `porAlinhar` e roda no fim). Gerador de PDF embaralhado para testes em `tests/Compartilhado/PdfEmbaralhado.cs`.
+

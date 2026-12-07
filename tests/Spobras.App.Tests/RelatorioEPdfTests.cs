@@ -536,6 +536,48 @@ public class PdfVmTests : ComApp
         Assert.Equal("Gerou “numerado.xlsx”", Operacoes.Ultimos()[0].Descricao);
     }
 
+    /// <summary>OCR falso: devolve o formulario de <see cref="Spobras.Testes.PdfEmbaralhado"/> em pixels (3 por ponto).</summary>
+    private sealed class OcrDoFormulario : Spobras.Documentos.Pdf.IOcr
+    {
+        public bool Disponivel => true;
+        public string Idioma => "Português (Brasil)";
+
+        public IReadOnlyList<Spobras.Documentos.Pdf.PalavraPosicionada> LerImagem(string imagem) =>
+            [.. Spobras.Testes.PdfEmbaralhado.Formulario.SelectMany(l =>
+            {
+                double x = l.X;
+                return l.Texto.Split(' ').Select(palavra =>
+                {
+                    double w = palavra.Length * l.Tamanho * 0.55;
+                    var p = new Spobras.Documentos.Pdf.PalavraPosicionada(palavra, x * 3, (x + w) * 3, (l.Y - l.Tamanho) * 3, l.Tamanho * 3);
+                    x += w + l.Tamanho * 0.3;
+                    return p;
+                }).ToList();
+            })];
+    }
+
+    [Fact]
+    public async Task Pdf_para_excel_com_texto_embaralhado_le_pelo_ocr_ou_explica_sem_ele()
+    {
+        string pdf = Spobras.Testes.PdfEmbaralhado.Gravar(Em("Downloads", "nota.pdf"));
+
+        var semOcr = NovoPdf();
+        semOcr.Ferramenta = FerramentaPdf.ParaExcel;
+        semOcr.Adicionar([pdf]);
+        await semOcr.ExecutarCommand.ExecuteAsync(null);
+        Assert.True(semOcr.ResultadoComFalha);
+        Assert.Contains("não é legível", semOcr.Resultado);
+        Assert.False(File.Exists(Em("Downloads", "nota.xlsx")));
+
+        var comOcr = new PdfVm(Dialogos, Operacoes, Preferencias, ocr: new OcrDoFormulario());
+        comOcr.Ferramenta = FerramentaPdf.ParaExcel;
+        comOcr.Adicionar([pdf]);
+        await comOcr.ExecutarCommand.ExecuteAsync(null);
+        Assert.False(comOcr.ResultadoComFalha, comOcr.Resultado);
+        Assert.Contains("1 página lida pelo OCR, confira com atenção (o PDF tem texto ilegível", comOcr.Resultado);
+        Assert.True(File.Exists(Em("Downloads", "nota.xlsx")));
+    }
+
     [Fact]
     public async Task Juntar_pede_dois_pdfs_respeita_a_ordem_e_registra()
     {

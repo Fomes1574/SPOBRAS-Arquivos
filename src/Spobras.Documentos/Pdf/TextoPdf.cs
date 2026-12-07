@@ -81,45 +81,68 @@ public static partial class TextoPdf
             var linhas = new List<LinhaPdf>();
             var semTexto = new List<int>();
             var porOcr = new List<int>();
-            foreach (var pagina in doc.GetPages())
+            DocumentoVisualizado? visual = null;
+            try
             {
-                cancelamento.ThrowIfCancellationRequested();
-                double altura = pagina.Height;
-                var palavras = pagina.GetWords().Where(p => !string.IsNullOrWhiteSpace(p.Text))
-                    .Select(w => new PalavraPosicionada(Normalizar(w.Text), w.BoundingBox.Left, w.BoundingBox.Right, altura - w.BoundingBox.Top, w.BoundingBox.Height))
-                    .Where(p => p.Texto.Length > 0)
-                    .ToList();
-                if (palavras.Count == 0 && ocr is { Disponivel: true } && ImagemDaPagina(pagina) is { } imagem)
+                foreach (var pagina in doc.GetPages())
                 {
-                    // Pagina escaneada: a foto do scanner esta dentro do PDF. Ela vai para o OCR num arquivo temporario.
-                    string temporario = Path.Combine(Path.GetTempPath(), $"spobras-ocr-{Guid.NewGuid():N}{imagem.Extensao}");
-                    try
+                    cancelamento.ThrowIfCancellationRequested();
+                    double altura = pagina.Height;
+                    var palavras = pagina.GetWords().Where(p => !string.IsNullOrWhiteSpace(p.Text))
+                        .Select(w => new PalavraPosicionada(Normalizar(w.Text), w.BoundingBox.Left, w.BoundingBox.Right, altura - w.BoundingBox.Top, w.BoundingBox.Height))
+                        .Where(p => p.Texto.Length > 0)
+                        .ToList();
+                    if (palavras.Count > 0 && LegibilidadePdf.Ilegivel(pagina.Letters.Select(l => l.Value)))
                     {
-                        File.WriteAllBytes(temporario, imagem.Dados);
-                        palavras = [.. ocr.LerImagem(temporario).Select(p => p with { Texto = Normalizar(p.Texto) }).Where(p => p.Texto.Length > 0)];
+                        // Texto embaralhado (fonte sem tabela de letras): so o OCR da pagina desenhada le; sem OCR, fica sem texto.
+                        palavras = [];
+                        if (ocr is { Disponivel: true })
+                        {
+                            visual ??= DocumentoVisualizado.Abrir(caminho);
+                            palavras = LegibilidadePdf.LerPeloDesenho(visual, pagina.Number, ocr);
+                            if (palavras.Count > 0)
+                            {
+                                porOcr.Add(pagina.Number);
+                            }
+                        }
                     }
-                    finally
+                    else if (palavras.Count == 0 && ocr is { Disponivel: true } && ImagemDaPagina(pagina) is { } imagem)
                     {
-                        File.Delete(temporario);
+                        // Pagina escaneada: a foto do scanner esta dentro do PDF. Ela vai para o OCR num arquivo temporario.
+                        string temporario = Path.Combine(Path.GetTempPath(), $"spobras-ocr-{Guid.NewGuid():N}{imagem.Extensao}");
+                        try
+                        {
+                            File.WriteAllBytes(temporario, imagem.Dados);
+                            palavras = [.. ocr.LerImagem(temporario).Select(p => p with { Texto = Normalizar(p.Texto) }).Where(p => p.Texto.Length > 0)];
+                        }
+                        finally
+                        {
+                            File.Delete(temporario);
+                        }
+
+                        if (palavras.Count > 0)
+                        {
+                            porOcr.Add(pagina.Number);
+                        }
                     }
 
-                    if (palavras.Count > 0)
+                    if (palavras.Count == 0)
                     {
-                        porOcr.Add(pagina.Number);
+                        semTexto.Add(pagina.Number);
+                        continue;
+                    }
+
+                    int n = 0;
+                    foreach (var colunas in Montar(palavras))
+                    {
+                        linhas.Add(new LinhaPdf(pagina.Number, ++n, colunas));
                     }
                 }
 
-                if (palavras.Count == 0)
-                {
-                    semTexto.Add(pagina.Number);
-                    continue;
-                }
-
-                int n = 0;
-                foreach (var colunas in Montar(palavras))
-                {
-                    linhas.Add(new LinhaPdf(pagina.Number, ++n, colunas));
-                }
+            }
+            finally
+            {
+                visual?.Dispose();
             }
 
             return new TextoExtraido(doc.NumberOfPages, linhas, semTexto, porOcr);
@@ -297,6 +320,12 @@ public static partial class TextoPdf
             throw new PdfInvalidoException($"\"{Path.GetFileName(pdf)}\" só tem desenho técnico (planta ou prancha), que não vira planilha.");
         }
 
+        if (tabela.Linhas.Count == 0 && tabela.PaginasIlegiveis.Count > 0 && ocr is not { Disponivel: true })
+        {
+            throw new PdfInvalidoException($"\"{Path.GetFileName(pdf)}\": o texto deste PDF não é legível (a fonte não informa as letras; ao copiar, sai embaralhado). "
+                                           + "Só o OCR do Windows consegue ler, e ele não está disponível neste computador.");
+        }
+
         if (tabela.Linhas.Count == 0)
         {
             throw new PdfInvalidoException(ocr is { Disponivel: true }
@@ -306,9 +335,10 @@ public static partial class TextoPdf
 
         if (!imagem)
         {
-            // Logo, selo e fotos vao junto, no mesmo lugar (paginas lidas pelo OCR ou de desenho, nao).
+            // Logo, selo e fotos vao junto, no mesmo lugar (paginas escaneadas ou de desenho, nao). A pagina de texto
+            // embaralhado lida pelo OCR nao e escaneada: as imagens dela vao junto.
             var comTexto = Enumerable.Range(1, tabela.Paginas)
-                .Except(tabela.PaginasPorOcr).Except(tabela.PaginasSemTexto).Except(tabela.PaginasDeDesenho)
+                .Except(tabela.PaginasPorOcr.Except(tabela.PaginasIlegiveis)).Except(tabela.PaginasSemTexto).Except(tabela.PaginasDeDesenho)
                 .Where(n => area is null || n == area.Pagina).ToHashSet();
             var imagens = ImagensPdf.Ler(pdf, comTexto, cancelamento);
             if (area is not null)

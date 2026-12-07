@@ -601,7 +601,12 @@ public sealed partial class PdfVm : TelaVm
                                                   + (lido.Tabela is { PaginasDeDesenho.Count: > 0 } de ? $"; {Formato.Plural(de.PaginasDeDesenho.Count, "página de desenho (planta ou prancha) ficou", "páginas de desenho (planta ou prancha) ficaram")} de fora" : "")
                                                   + (lido.Tabela is { Imagens.Count: > 0 } im ? $"; {Formato.Plural(im.Imagens.Count, "imagem foi junto", "imagens foram junto")}, no lugar do PDF" : "")
                                                   + (lido.LidasPorOcr.Count > 0 ? $"; {Formato.Plural(lido.LidasPorOcr.Count, "página lida", "páginas lidas")} pelo OCR, confira com atenção" : "")
-                                                  + (lido.PaginasSemTexto.Count > 0 ? $"; {Formato.Plural(lido.PaginasSemTexto.Count, "página sem texto ficou", "páginas sem texto ficaram")} de fora" : ""));
+                                                  + (lido.Tabela is { } ti && ti.PaginasIlegiveis.Intersect(lido.LidasPorOcr).Count() is > 0 and var lidasIlegiveis
+                                                      ? (lidasIlegiveis == lido.LidasPorOcr.Count ? " (o PDF tem texto ilegível: ao copiar, ele sai embaralhado)" : $" ({lidasIlegiveis} com texto ilegível no PDF)") : "")
+                                                  + (lido.Tabela is { } tf && tf.PaginasIlegiveis.Intersect(lido.PaginasSemTexto).Count() is > 0 and var foraIlegiveis
+                                                      ? $"; {Formato.Plural(foraIlegiveis, "página com texto ilegível ficou", "páginas com texto ilegível ficaram")} de fora (só o OCR do Windows lê)" : "")
+                                                  + (lido.PaginasSemTexto.Except(lido.Tabela?.PaginasIlegiveis ?? []).Count() is > 0 and var semTexto
+                                                      ? $"; {Formato.Plural(semTexto, "página sem texto ficou", "páginas sem texto ficaram")} de fora" : ""));
                                     }
                                 }
                                 catch (Exception ex) when (ex is PdfInvalidoException or IOException or UnauthorizedAccessException)

@@ -1,5 +1,12 @@
 # Progresso
 
+## PDF para Excel: texto ilegível e formulários (07/12/2026)
+
+- **Problema (PDF real do usuário, analisado só fora do repositório):** notas de reserva de 18 páginas viraram uma planilha com texto embaralhado e tudo na coluna A. A fonte do PDF não informa as letras (ao copiar, sai lixo em qualquer programa), e o app só usava OCR em página escaneada.
+- **Correção:** página de texto embaralhado é detectada e lida pelo OCR do Windows sobre a página desenhada; sem OCR, avisa em vez de gravar lixo. Formulários (rótulo e valor em lugares diferentes por seção) ganharam colunas pelos inícios dos trechos, iguais em todas as páginas. Tamanho da letra do OCR uniformizado. Detalhes em `ARQUITETURA.md`, seção 13.7.
+- **Testes:** `PdfIlegivelTests`, `PdfFormularioTests`, teste da tela e OCR do Windows no CI. Todas as suítes no Linux com estresse (618 testes, nenhuma falha). No PDF real, com um OCR de teste no Linux: 18 páginas lidas, rótulo, valor e descrição em colunas, brasão no lugar.
+- **Conferir no PC:** o OCR do Windows pode errar dígito; os valores da planilha devem ser conferidos com o PDF.
+
 ## Ver e editar PDF, prévia nas ferramentas e opções do PDF para Excel (05/12/2026)
 
 - **Feito (só PC):** nova ferramenta "Ver e editar PDF" na tela PDF (páginas, texto e marcas por cima, formas, imagem, corrigir trecho, carimbo de identificação com "Meus carimbos", formulários, Desfazer/Refazer, prévia antes de salvar, cópia "(editado)"); prévia das páginas nas outras ferramentas (Separar clicando nas páginas; "Ver como fica" em Logo e numeração e em Reduzir); PDF para Excel com "só as tabelas", uma aba por página, imagens no lugar e área marcada à mão. Detalhes em `ARQUITETURA.md`, seção 13.6. O plano `PLANO_PDF_VISUALIZAR_EDITAR.md` foi apagado.

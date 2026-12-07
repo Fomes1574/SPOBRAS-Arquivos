@@ -89,6 +89,12 @@ public sealed record TabelaLida(
 
     /// <summary>Imagens do PDF (logo, selo, foto) para ir no mesmo lugar da planilha.</summary>
     public IReadOnlyList<ImagemPdf> Imagens { get; init; } = [];
+
+    /// <summary>
+    /// Paginas com texto embaralhado (a fonte nao diz qual letra e cada desenho). Com OCR, foram lidas pela pagina
+    /// desenhada (e tambem estao em <see cref="PaginasPorOcr"/>); sem OCR, ficaram de fora (em <see cref="PaginasSemTexto"/>).
+    /// </summary>
+    public IReadOnlyList<int> PaginasIlegiveis { get; init; } = [];
 }
 
 /// <summary>Imagem recortada da pagina (PNG), com o lugar dela em pontos (origem no alto a esquerda).</summary>
@@ -144,54 +150,109 @@ public static partial class TabelaPdf
             var paginas = new List<PaginaLida>();
             var semTexto = new List<int>();
             var porOcr = new List<int>();
+            var ilegiveis = new List<int>();
+            DocumentoVisualizado? visual = null;
             bool paisagem = false;
-            foreach (var pagina in doc.GetPages())
+
+            // Paginas sem grade ficam para o fim: as colunas de formulario saem de todas juntas (iguais em todas).
+            var porAlinhar = new List<(int Lugar, int Numero, List<PalavraPosicionada> Palavras, double Largura)>();
+            void Alinhar(int numero, List<PalavraPosicionada> palavras, double largura)
             {
-                cancelamento.ThrowIfCancellationRequested();
-                if (area is not null && pagina.Number != area.Pagina)
-                {
-                    continue;
-                }
-
-                // Area marcada: em pontos do PDF (origem embaixo), com folga de meio ponto.
-                PdfRectangle? recorte = area is null ? null : new PdfRectangle(
-                    area.Area.X - 0.5, pagina.Height - area.Area.Y - area.Area.Altura - 0.5, area.Area.X + area.Area.Largura + 0.5, pagina.Height - area.Area.Y + 0.5);
-                bool Dentro(double x, double y) => recorte is not { } r || (x >= r.Left && x <= r.Right && y >= r.Bottom && y <= r.Top);
-                paisagem |= pagina.Width > pagina.Height;
-                var letras = pagina.Letters.Where(l => !string.IsNullOrWhiteSpace(l.Value) && Dentro(Centro(l).X, Centro(l).Y)).ToList();
-                if (letras.Count > 0)
-                {
-                    var palavras = Palavras(pagina).Where(p => Dentro((p.Esquerda + p.Direita) / 2, pagina.Height - p.Topo - p.Altura / 2)).ToList();
-                    paginas.Add(PorGrade(pagina, letras, recorte) ?? PorAlinhamento(pagina.Number, palavras, pagina.Width));
-                    continue;
-                }
-
-                if (area is not null)
-                {
-                    semTexto.Add(pagina.Number); // area sem texto: o OCR nao entra na marcacao a mao
-                    continue;
-                }
-
-                var lidas = LerPorOcr(pagina, ocr);
-                if (lidas.Count == 0)
-                {
-                    semTexto.Add(pagina.Number);
-                    continue;
-                }
-
-                porOcr.Add(pagina.Number);
-                paginas.Add(PorAlinhamento(pagina.Number, lidas, pagina.Width));
+                porAlinhar.Add((paginas.Count, numero, palavras, largura));
+                paginas.Add(null!);
             }
 
-            return Juntar(paginas, doc.NumberOfPages, porOcr, semTexto, paisagem);
+            try
+            {
+                foreach (var pagina in doc.GetPages())
+                {
+                    cancelamento.ThrowIfCancellationRequested();
+                    if (area is not null && pagina.Number != area.Pagina)
+                    {
+                        continue;
+                    }
+
+                    // Area marcada: em pontos do PDF (origem embaixo), com folga de meio ponto.
+                    PdfRectangle? recorte = area is null ? null : new PdfRectangle(
+                        area.Area.X - 0.5, pagina.Height - area.Area.Y - area.Area.Altura - 0.5, area.Area.X + area.Area.Largura + 0.5, pagina.Height - area.Area.Y + 0.5);
+                    bool Dentro(double x, double y) => recorte is not { } r || (x >= r.Left && x <= r.Right && y >= r.Bottom && y <= r.Top);
+                    paisagem |= pagina.Width > pagina.Height;
+                    var letras = pagina.Letters.Where(l => !string.IsNullOrWhiteSpace(l.Value) && Dentro(Centro(l).X, Centro(l).Y)).ToList();
+                    if (letras.Count > 0 && LegibilidadePdf.Ilegivel(pagina.Letters.Select(l => l.Value)))
+                    {
+                        // Texto embaralhado (fonte sem tabela de letras): le a pagina desenhada pelo OCR.
+                        ilegiveis.Add(pagina.Number);
+                        var doDesenho = new List<PalavraPosicionada>();
+                        if (ocr is { Disponivel: true })
+                        {
+                            visual ??= DocumentoVisualizado.Abrir(caminho);
+                            doDesenho = [.. LegibilidadePdf.LerPeloDesenho(visual, pagina.Number, ocr)
+                                .Where(p => Dentro((p.Esquerda + p.Direita) / 2, pagina.Height - p.Topo - p.Altura / 2))];
+                        }
+
+                        if (doDesenho.Count == 0)
+                        {
+                            semTexto.Add(pagina.Number);
+                            continue;
+                        }
+
+                        porOcr.Add(pagina.Number);
+                        Alinhar(pagina.Number, ComFonte(doDesenho), pagina.Width);
+                        continue;
+                    }
+
+                    if (letras.Count > 0)
+                    {
+                        var palavras = Palavras(pagina).Where(p => Dentro((p.Esquerda + p.Direita) / 2, pagina.Height - p.Topo - p.Altura / 2)).ToList();
+                        if (PorGrade(pagina, letras, recorte) is { } comGrade)
+                        {
+                            paginas.Add(comGrade);
+                        }
+                        else
+                        {
+                            Alinhar(pagina.Number, palavras, pagina.Width);
+                        }
+
+                        continue;
+                    }
+
+                    if (area is not null)
+                    {
+                        semTexto.Add(pagina.Number); // area sem texto: o OCR nao entra na marcacao a mao
+                        continue;
+                    }
+
+                    var lidas = LerPorOcr(pagina, ocr);
+                    if (lidas.Count == 0)
+                    {
+                        semTexto.Add(pagina.Number);
+                        continue;
+                    }
+
+                    porOcr.Add(pagina.Number);
+                    Alinhar(pagina.Number, ComFonte(lidas), pagina.Width);
+                }
+            }
+            finally
+            {
+                visual?.Dispose();
+            }
+
+            var formulario = Formulario.Achar(porAlinhar.Select(p => (p.Numero, p.Palavras)));
+            foreach (var (lugar, numero, palavras, largura) in porAlinhar)
+            {
+                paginas[lugar] = PorAlinhamento(numero, palavras, largura, formulario);
+            }
+
+            return Juntar(paginas, doc.NumberOfPages, porOcr, semTexto, paisagem) with { PaginasIlegiveis = ilegiveis };
         }
     }
 
     /// <summary>Foto de documento: tudo pelo OCR, colunas pelo alinhamento.</summary>
     public static TabelaLida LerImagem(string imagem, IOcr ocr)
     {
-        var palavras = Escalar(ocr.LerImagem(imagem), null);
-        var paginas = palavras.Count == 0 ? [] : new List<PaginaLida> { PorAlinhamento(1, palavras) };
+        var palavras = ComFonte(Escalar(ocr.LerImagem(imagem), null));
+        var paginas = palavras.Count == 0 ? [] : new List<PaginaLida> { PorAlinhamento(1, palavras, null, Formulario.Achar([(1, palavras)])) };
         return Juntar(paginas, 1, palavras.Count == 0 ? [] : [1], palavras.Count == 0 ? [1] : [], false);
     }
 
@@ -428,11 +489,13 @@ public static partial class TabelaPdf
     /// As de texto viram paragrafos (as linhas que o PDF quebrou voltam a ser uma so), com negrito, tamanho, cor e
     /// alinhamento, numa celula com a largura toda e quebra de linha. Espacos maiores do PDF viram uma linha em branco.
     /// </summary>
-    private static PaginaLida PorAlinhamento(int numero, List<PalavraPosicionada> palavras, double? larguraDaPagina = null)
+    private static List<List<PalavraPosicionada>> LinhasDaPagina(List<PalavraPosicionada> palavras) =>
+        [.. Agrupar(palavras).Select(l => l.OrderBy(p => p.Esquerda).ToList())
+            .Where(l => !NumeroDePagina().IsMatch(string.Join(" ", l.Select(p => p.Texto))))];
+
+    private static PaginaLida PorAlinhamento(int numero, List<PalavraPosicionada> palavras, double? larguraDaPagina = null, Formulario? formulario = null)
     {
-        var linhas = Agrupar(palavras).Select(l => l.OrderBy(p => p.Esquerda).ToList())
-            .Where(l => !NumeroDePagina().IsMatch(string.Join(" ", l.Select(p => p.Texto))))
-            .ToList();
+        var linhas = LinhasDaPagina(palavras);
         if (linhas.Count == 0)
         {
             return new PaginaLida(numero, [], [], false);
@@ -440,6 +503,13 @@ public static partial class TabelaPdf
 
         double inicio = linhas.Min(l => l[0].Esquerda), fim = linhas.Max(l => l.Max(p => p.Direita));
         var cortes = Cortes(linhas, inicio, fim);
+        bool deFormulario = formulario is not null && formulario.Paginas.Contains(numero);
+        if (deFormulario)
+        {
+            inicio = formulario!.Bordas[0];
+            fim = formulario.Bordas[^1];
+            cortes = [.. formulario.Bordas.Skip(1).SkipLast(1)];
+        }
 
         // Margens para saber o que e centralizado: as do texto; com pouco texto na pagina (so um rodape), as da folha.
         double margemEsquerda = inicio, margemDireita = fim;
@@ -457,8 +527,9 @@ public static partial class TabelaPdf
             return new PaginaLida(numero, [], [], false, Desenho: true); // rotulos soltos de um desenho
         }
 
-        // Linha de tabela: texto em 2 ou mais colunas, sem palavra atravessando um corte.
-        var deTabela = linhas.Select(l => DeTabela(l, cortes)).ToArray();
+        // Linha de tabela: texto em 2 ou mais colunas, sem palavra atravessando um corte. No formulario, toda linha
+        // com espaco largo (rotulo e valor).
+        var deTabela = linhas.Select(l => deFormulario ? VaoLargo(l) : DeTabela(l, cortes)).ToArray();
 
         // Linha sozinha entre duas linhas de tabela (nome que quebrou, total so com o valor) continua na tabela.
         for (int i = 0; i < linhas.Count; i++)
@@ -507,7 +578,7 @@ public static partial class TabelaPdf
             {
                 var linha = linhas[i];
                 Espaco(linha.Min(p => p.Topo), false, Tamanho(linha));
-                resultado.Add(LinhaDaTabela(numero, linha, bordas));
+                resultado.Add(deFormulario ? LinhaDeFormulario(numero, linha, bordas) : LinhaDaTabela(numero, linha, bordas));
                 ultimaBase = linha.Max(p => p.Base);
                 ultimaDeTexto = false;
                 i++;
@@ -653,6 +724,147 @@ public static partial class TabelaPdf
     }
 
     /// <summary>
+    /// Linha de formulario: cada trecho (separado por espaco largo) vai para a coluna onde comeca e ocupa as colunas
+    /// ate o trecho seguinte, como no PDF ("Unidade:" | "EMEF Alfa" | "SEC").
+    /// </summary>
+    private static LinhaTabela LinhaDeFormulario(int numero, List<PalavraPosicionada> linha, List<double> bordas)
+    {
+        int colunas = bordas.Count - 1;
+        var trechos = Trechos(linha);
+        var porColuna = new List<(int Coluna, List<PalavraPosicionada> Palavras)>();
+        foreach (var trecho in trechos)
+        {
+            int j = Math.Clamp(Indice(bordas, trecho[0].Esquerda + 0.5), 0, colunas - 1);
+            if (porColuna.Count > 0 && porColuna[^1].Coluna >= j)
+            {
+                porColuna[^1].Palavras.AddRange(trecho); // dois trechos na mesma coluna: juntos
+            }
+            else
+            {
+                porColuna.Add((j, [.. trecho]));
+            }
+        }
+
+        var celulas = new CelulaTabela?[colunas];
+        for (int j = 0; j < colunas; j++)
+        {
+            celulas[j] = new CelulaTabela("");
+        }
+
+        for (int k = 0; k < porColuna.Count; k++)
+        {
+            var (j, suas) = porColuna[k];
+            int ate = k + 1 < porColuna.Count ? porColuna[k + 1].Coluna : colunas;
+            celulas[j] = new CelulaTabela(Compactar(string.Join(" ", suas.Select(p => p.Texto))))
+            {
+                Negrito = NegritoDe(suas), Fonte = Tamanho(suas), Cor = CorDe(suas), Colunas = Math.Max(1, ate - j),
+            };
+            for (int m = j + 1; m < ate; m++)
+            {
+                celulas[m] = null;
+            }
+        }
+
+        return new LinhaTabela(numero, Math.Max(12, Tamanho(linha) * 1.5), celulas) { Topo = linha.Min(p => p.Topo) };
+    }
+
+    /// <summary>Algum espaco largo da linha fica sem corte de coluna (os dois lados iriam para a mesma celula).</summary>
+    private static bool PerdeVao(List<PalavraPosicionada> linha, List<double> cortes)
+    {
+        var trechos = Trechos(linha);
+        for (int i = 1; i < trechos.Count; i++)
+        {
+            double de = trechos[i - 1][^1].Direita, ate = trechos[i][0].Esquerda;
+            if (!cortes.Any(c => c > de && c < ate))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Partes da linha separadas por espaco largo (maior que a letra).</summary>
+    private static List<List<PalavraPosicionada>> Trechos(List<PalavraPosicionada> linha)
+    {
+        double minimo = 1.2 * Tamanho(linha);
+        var trechos = new List<List<PalavraPosicionada>> { new() { linha[0] } };
+        for (int i = 1; i < linha.Count; i++)
+        {
+            if (linha[i].Esquerda - linha[i - 1].Direita >= minimo)
+            {
+                trechos.Add([]);
+            }
+
+            trechos[^1].Add(linha[i]);
+        }
+
+        return trechos;
+    }
+
+    /// <summary>
+    /// Formulario (nota, requisicao, ficha): rotulo e valor em linhas com espaco largo, mas sem colunas que atravessem a
+    /// pagina (cada secao poe o valor num lugar). As colunas saem dos lugares onde os trechos comecam, nas paginas todas
+    /// juntas, para a mesma informacao ficar na mesma coluna em todas as paginas.
+    /// </summary>
+    private sealed record Formulario(List<double> Bordas, HashSet<int> Paginas)
+    {
+        private const double Junta = 4; // pontos: inicios mais perto que isso sao a mesma coluna
+
+        public static Formulario? Achar(IEnumerable<(int Numero, List<PalavraPosicionada> Palavras)> paginas)
+        {
+            var dele = new HashSet<int>();
+            var inicios = new List<double>();
+            double inicio = double.MaxValue, fim = double.MinValue;
+            foreach (var (numero, palavras) in paginas)
+            {
+                var linhas = LinhasDaPagina(palavras);
+                if (linhas.Count == 0)
+                {
+                    continue;
+                }
+
+                double a = linhas.Min(l => l[0].Esquerda), b = linhas.Max(l => l.Max(p => p.Direita));
+                var cortes = Cortes(linhas, a, b);
+                var largas = linhas.Where(VaoLargo).ToList();
+                // Linha que perde um espaco largo: o rotulo e o valor cairiam na mesma celula.
+                int foraDaTabela = largas.Count(l => !DeTabela(l, cortes) || PerdeVao(l, cortes));
+                if (foraDaTabela < 3 || foraDaTabela < largas.Count * 0.25)
+                {
+                    continue; // texto corrido ou tabela alinhada: o jeito de sempre
+                }
+
+                dele.Add(numero);
+                inicio = Math.Min(inicio, a);
+                fim = Math.Max(fim, b);
+                inicios.AddRange(largas.SelectMany(l => Trechos(l).Skip(1).Select(t => t[0].Esquerda)));
+            }
+
+            if (dele.Count == 0)
+            {
+                return null;
+            }
+
+            // Grupos de inicios proximos; com varias paginas, so os que se repetem (o OCR varia um pouco o lugar).
+            var grupos = new List<List<double>>();
+            foreach (double x in inicios.Order())
+            {
+                if (grupos.Count == 0 || x - grupos[^1][^1] > Junta)
+                {
+                    grupos.Add([]);
+                }
+
+                grupos[^1].Add(x);
+            }
+
+            var bordas = new List<double> { inicio };
+            bordas.AddRange(grupos.Where(g => dele.Count == 1 || g.Count >= 2).Select(g => g[0] - 1).Where(x => x > inicio + Junta && x < fim - Junta));
+            bordas.Add(fim);
+            return bordas.Count - 1 > MaximoDeColunas / 2 ? null : new Formulario(bordas, dele);
+        }
+    }
+
+    /// <summary>
     /// A linha <paramref name="b"/> continua o paragrafo que comecou na linha <paramref name="inicio"/>? Sim quando:
     /// esta logo abaixo, com o mesmo espacamento; tem a mesma letra (tamanho e negrito); comeca na mesma margem
     /// (ou a primeira linha tinha recuo); nao comeca com topico ou numero de lista; e a linha de cima estava cheia
@@ -781,6 +993,29 @@ public static partial class TabelaPdf
             Trechos = trechos.Select(t => t.Negrito).Distinct().Count() > 1 && final == texto.ToString() ? trechos : null,
         };
         return new LinhaTabela(numero, Math.Max(12, altura), celulas) { DeTexto = true, Topo = linhas[0].Min(p => p.Topo) };
+    }
+
+    /// <summary>
+    /// Tamanho da letra das palavras do OCR, que so da a altura de cada palavra (acento e letra descendente aumentam).
+    /// Cada linha leva a altura mediana dela; linhas perto do tamanho mais comum da pagina ficam com ele (texto comum
+    /// sai todo igual) e as bem maiores ou menores (titulo, rodape) mantem o seu.
+    /// </summary>
+    private static List<PalavraPosicionada> ComFonte(List<PalavraPosicionada> palavras)
+    {
+        if (palavras.Count == 0)
+        {
+            return palavras;
+        }
+
+        var linhas = Agrupar(palavras).Select(l => (Palavras: l, Tamanho: l.Select(p => p.Altura).Order().ElementAt(l.Count / 2) / 0.8)).ToList();
+        var todos = linhas.SelectMany(l => l.Palavras.Select(_ => l.Tamanho)).Order().ToList();
+        double comum = todos[todos.Count / 2];
+        return [.. linhas.SelectMany(l =>
+        {
+            double t = Math.Abs(l.Tamanho - comum) <= comum * 0.25 ? comum : l.Tamanho;
+            t = Math.Clamp(Math.Round(t * 2) / 2, 6, 24);
+            return l.Palavras.Select(p => p with { Fonte = t });
+        })];
     }
 
     /// <summary>Tamanho da letra: o do PDF; sem ele (OCR), estimado pela altura das palavras.</summary>

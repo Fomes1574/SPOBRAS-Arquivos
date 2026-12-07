@@ -71,4 +71,23 @@ public class OcrWindowsTests : IDisposable
         Assert.Equal([1], extraido.LidasPorOcr);
         Assert.Contains(extraido.Linhas, l => l.Colunas.Any(c => c.Contains("CONTRATO", StringComparison.OrdinalIgnoreCase)));
     }
+
+    [Fact]
+    public void Le_pdf_de_texto_embaralhado_pela_pagina_desenhada()
+    {
+        var ocr = new OcrWindows();
+        if (!ocr.Disponivel)
+        {
+            Registrar("OCR do Windows: indisponível nesta máquina (teste do texto embaralhado pulado).");
+            Assert.Skip("OCR do Windows indisponível nesta máquina.");
+        }
+
+        string pdf = Spobras.Testes.PdfEmbaralhado.Gravar(Path.Combine(_pasta, "embaralhado.pdf"));
+        var lido = TextoPdf.ParaExcel(pdf, Path.Combine(_pasta, "embaralhado.xlsx"), ocr: ocr);
+        Registrar($"OCR do Windows: PDF embaralhado com {lido.Linhas.Count} linhas: {string.Join(" | ", lido.Linhas.Select(l => string.Join(" ; ", l.Colunas)))}");
+        Assert.Equal([1], lido.LidasPorOcr);
+        Assert.Equal([1], lido.Tabela!.PaginasIlegiveis);
+        Assert.Contains(lido.Linhas, l => l.Colunas.Any(c => c.Contains("EMEF", StringComparison.OrdinalIgnoreCase)));
+        Assert.Contains(lido.Linhas, l => l.Colunas.Any(c => c.Contains("1.234,56")));
+    }
 }
