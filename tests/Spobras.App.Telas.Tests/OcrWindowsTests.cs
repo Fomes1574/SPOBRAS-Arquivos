@@ -87,7 +87,8 @@ public class OcrWindowsTests : IDisposable
         Registrar($"OCR do Windows: PDF embaralhado com {lido.Linhas.Count} linhas: {string.Join(" | ", lido.Linhas.Select(l => string.Join(" ; ", l.Colunas)))}");
         Assert.Equal([1], lido.LidasPorOcr);
         Assert.Equal([1], lido.Tabela!.PaginasIlegiveis);
-        Assert.Contains(lido.Linhas, l => l.Colunas.Any(c => c.Contains("EMEF", StringComparison.OrdinalIgnoreCase)));
+        // O CI tem o OCR em ingles, que erra letra de nome ("EMEF"); o valor e as colunas (rotulo | valor | sigla) tem de vir certos.
         Assert.Contains(lido.Linhas, l => l.Colunas.Any(c => c.Contains("1.234,56")));
+        Assert.Contains(lido.Linhas, l => l.Colunas.Count == 3 && l.Colunas[2] == "SEC");
     }
 }

@@ -18,7 +18,7 @@ public class PdfIlegivelTests : IDisposable
 
     /// <summary>
     /// "OCR" que confere a imagem recebida (a pagina desenhada, com tinta onde ha texto) e devolve o formulario em
-    /// pixels da imagem (3 pixels por ponto).
+    /// pixels da imagem (na escala da imagem recebida).
     /// </summary>
     private sealed class OcrDoDesenho : IOcr
     {
@@ -32,12 +32,13 @@ public class PdfIlegivelTests : IDisposable
             Leituras++;
             using var bmp = SKBitmap.Decode(imagem);
             LarguraDaImagem = bmp.Width;
+            double f = bmp.Width / 595.0;
 
             // A fonte Type 3 foi desenhada: ha tinta escura onde fica "EMEF Alfa" (x 160, y 120 em pontos).
             bool tinta = false;
-            for (int x = 160 * 3; x < 220 * 3 && !tinta; x++)
+            for (int x = (int)(160 * f); x < (int)(220 * f) && !tinta; x++)
             {
-                for (int y = 110 * 3; y < 122 * 3 && !tinta; y++)
+                for (int y = (int)(110 * f); y < (int)(122 * f) && !tinta; y++)
                 {
                     tinta = bmp.GetPixel(x, y).Red < 100;
                 }
@@ -51,7 +52,7 @@ public class PdfIlegivelTests : IDisposable
                 foreach (string palavra in texto.Split(' '))
                 {
                     double largura = palavra.Length * tamanho * 0.55;
-                    palavras.Add(new PalavraPosicionada(palavra, esquerda * 3, (esquerda + largura) * 3, (y - tamanho) * 3, tamanho * 3));
+                    palavras.Add(new PalavraPosicionada(palavra, esquerda * f, (esquerda + largura) * f, (y - tamanho) * f, tamanho * f));
                     esquerda += largura + tamanho * 0.3;
                 }
             }
@@ -77,7 +78,7 @@ public class PdfIlegivelTests : IDisposable
         var lido = TextoPdf.ParaExcel(pdf, Em("nota.xlsx"), ocr: ocr);
 
         Assert.Equal(1, ocr.Leituras);
-        Assert.InRange(ocr.LarguraDaImagem, 595 * 3 - 2, 595 * 3 + 2);
+        Assert.InRange(ocr.LarguraDaImagem, 595 * 4 - 2, 595 * 4 + 2); // 288 dpi
         Assert.Equal([1], lido.LidasPorOcr);
         Assert.Equal([1], lido.Tabela!.PaginasIlegiveis);
         Assert.Contains(lido.Linhas, l => l.Colunas.Contains("EMEF Alfa"));

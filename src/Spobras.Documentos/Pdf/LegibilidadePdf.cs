@@ -11,7 +11,7 @@ public static class LegibilidadePdf
 {
     private const int MinimoDeCaracteres = 40;
     private const double LimiteDeEstranhos = 0.08;
-    private const double Escala = 3; // 216 dpi: bom para o OCR sem pesar
+    private const double Escala = 4; // 288 dpi: letra pequena nitida para o OCR (A4 fica com 2380 x 3368)
 
     /// <summary>
     /// Texto embaralhado: muitos simbolos que quase nao aparecem em documento (! " # &amp; * + &lt; = &gt; ? @ [ \ ] ^ _ ` { | } ~),

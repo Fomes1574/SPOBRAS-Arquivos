@@ -536,24 +536,28 @@ public class PdfVmTests : ComApp
         Assert.Equal("Gerou “numerado.xlsx”", Operacoes.Ultimos()[0].Descricao);
     }
 
-    /// <summary>OCR falso: devolve o formulario de <see cref="Spobras.Testes.PdfEmbaralhado"/> em pixels (3 por ponto).</summary>
+    /// <summary>OCR falso: devolve o formulario de <see cref="Spobras.Testes.PdfEmbaralhado"/> em pixels da imagem recebida.</summary>
     private sealed class OcrDoFormulario : Spobras.Documentos.Pdf.IOcr
     {
         public bool Disponivel => true;
         public string Idioma => "Português (Brasil)";
 
-        public IReadOnlyList<Spobras.Documentos.Pdf.PalavraPosicionada> LerImagem(string imagem) =>
-            [.. Spobras.Testes.PdfEmbaralhado.Formulario.SelectMany(l =>
+        public IReadOnlyList<Spobras.Documentos.Pdf.PalavraPosicionada> LerImagem(string imagem)
+        {
+            using var bmp = SkiaSharp.SKBitmap.Decode(imagem);
+            double f = bmp.Width / 595.0;
+            return [.. Spobras.Testes.PdfEmbaralhado.Formulario.SelectMany(l =>
             {
                 double x = l.X;
                 return l.Texto.Split(' ').Select(palavra =>
                 {
                     double w = palavra.Length * l.Tamanho * 0.55;
-                    var p = new Spobras.Documentos.Pdf.PalavraPosicionada(palavra, x * 3, (x + w) * 3, (l.Y - l.Tamanho) * 3, l.Tamanho * 3);
+                    var p = new Spobras.Documentos.Pdf.PalavraPosicionada(palavra, x * f, (x + w) * f, (l.Y - l.Tamanho) * f, l.Tamanho * f);
                     x += w + l.Tamanho * 0.3;
                     return p;
                 }).ToList();
             })];
+        }
     }
 
     [Fact]
