@@ -129,3 +129,11 @@ Vou implementar o mapeamento e a conferência de “Em licitação” e “A lic
 - **Testei:** todas as suítes no Linux com estresse; OCR do Windows no CI.
 - **Cuidado:** `PorAlinhamento` não é mais chamado dentro do laço de `TabelaPdf.Ler` (vai para `porAlinhar` e roda no fim). Gerador de PDF embaralhado para testes em `tests/Compartilhado/PdfEmbaralhado.cs`.
 
+
+### 2026-12-08 · Codex · codex/plano-relatorio-medicoes
+
+Vou registrar o plano de SharePoint, alertas e modelos e detalhar a prioridade da aba Medições com base nos dois exemplos de Excel. As planilhas de trabalho ficam fora do repositório.
+
+- **Fiz:** documentei a versão web com SharePoint, os alertas de vencimento e a biblioteca de modelos. Atualizei o plano da aba Medições usando a estrutura dos resumos em Excel analisados localmente.
+- **Testei:** conferi cabeçalhos, seções, fórmulas e totais dos exemplos e confrontei os campos com o importador da Base.
+- **Deixei pendente / cuidado:** confirmar o tratamento de medições ainda sem protocolo e o subtotal em trâmite. Dotação e empenho disponível ficam fora desta saída.
