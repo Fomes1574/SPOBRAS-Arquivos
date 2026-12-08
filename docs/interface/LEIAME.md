@@ -21,6 +21,8 @@ Dez telas do protótipo feito na fase de projeto, mais o menu lateral. Servem de
 | Base.dc.html | Base de dados |
 | Automatico.dc.html | Aviso do modo automático |
 | Menu.dc.html | Menu lateral (usado em todas as telas) |
+| Medicoes.dc.html | Relatório de medições (protótipo de 08/12/2026, com filtros e prévia; dados fictícios) |
+| MedicoesExcel.dc.html | Planilha gerada pelo relatório de medições (protótipo; dados fictícios) |
 
 ## Estilo
 

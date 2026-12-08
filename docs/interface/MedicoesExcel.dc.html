@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Planilha de medições</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.x td{border:1px solid #D4D4D4;padding:3px 6px;height:20px;white-space:nowrap;font-size:12px;color:#000}
+.x td.h{background:#F0F0F0;color:#555;text-align:center;font-size:11px;padding:2px 4px}
+.x td.n{text-align:right;font-variant-numeric:tabular-nums}
+.x td.c{background:#1F4E78;color:#fff;font-weight:700}
+.x td.t{background:#EAF2F8;font-weight:700}
+</style>
+</helmet>
+<div style="width: 1500px; box-sizing: border-box; padding: 24px; background: #fff; font-family: Calibri, Inter, sans-serif; display: flex; flex-direction: column; gap: 12px">
+  <div style="display: flex; justify-content: space-between; align-items: center; font-family: Inter, sans-serif; font-size: 13px; color: #5A5A5F">
+    <span>Relatório de medições - Construtora Alfa (08-12-2026).xlsx · aba “Medições” · paisagem, ajustada à largura</span>
+    <span>dados fictícios</span>
+  </div>
+  <table class="x" style="border-collapse: collapse; width: 100%">
+    <tbody>
+      <tr><td class="h" style="width: 28px"></td><sc-for list="{{letras}}" as="c" hint-placeholder-count="13"><td class="h">{{c}}</td></sc-for></tr>
+      <tr><td class="h">1</td><td colspan="13" style="background: #17365D; color: #fff; font-weight: 700; font-size: 15px; height: 28px">Relatório de medições — Construtora Alfa Ltda</td></tr>
+      <tr><td class="h">2</td><td colspan="13" style="color: #444">Recorte: todas as medições · Base lida em 08/12/2026 · prazos contados até 08/12/2026</td></tr>
+      <tr><td class="h">3</td><td colspan="13" style="background: #D9EAF7; font-weight: 700">Histórico de medições</td></tr>
+      <tr><td class="h">4</td><td class="c">Portaria</td><td class="c">Contrato</td><td class="c">Lote</td><td class="c">Escola</td><td class="c">Nº med.</td><td class="c">Início</td><td class="c">Fim</td><td class="c">Protocolo</td><td class="c">Valor da medição c/ reajuste</td><td class="c">Valor pago</td><td class="c">Status</td><td class="c">Pagamento</td><td class="c" style="background: #fff; border-color: #fff"></td></tr>
+      <sc-for list="{{hist}}" as="l" hint-placeholder-count="11">
+        <tr><td class="h">{{l.r}}</td><td>{{l.a}}</td><td>{{l.b}}</td><td>{{l.c}}</td><td>{{l.d}}</td><td>{{l.e}}</td><td>{{l.f}}</td><td>{{l.g}}</td><td style="{{l.hs}}">{{l.h}}</td><td class="n">{{l.i}}</td><td class="n">{{l.j}}</td><td style="font-weight: 700">{{l.k}}</td><td>{{l.l}}</td><td></td></tr>
+      </sc-for>
+      <tr><td class="h">16</td><td class="t" colspan="8">SOMA TOTAL</td><td class="t n">=SOMA(I5:I15) → R$ 1.077.434,50</td><td class="t n">=SOMA(J5:J15) → R$ 860.964,50</td><td class="t" colspan="2"></td><td></td></tr>
+      <tr><td class="h">17</td><td colspan="13" style="border-color: #fff"></td></tr>
+      <tr><td class="h">18</td><td colspan="13" style="background: #D9EAF7; font-weight: 700">Situação contratual</td></tr>
+      <tr><td class="h">19</td><td class="c">Escola</td><td class="c">Portaria</td><td class="c">Contrato</td><td class="c">Valor original</td><td class="c">Aditivo</td><td class="c">% aditado</td><td class="c">Contratado c/ aditamento</td><td class="c">Medido acumulado</td><td class="c">Saldo a medir</td><td class="c">Data da OS</td><td class="c">Término</td><td class="c">Status do contrato</td><td class="c">Prazo</td></tr>
+      <sc-for list="{{sit}}" as="s" hint-placeholder-count="6">
+        <tr><td class="h">{{s.r}}</td><td style="{{s.st}}">{{s.a}}</td><td style="{{s.st}}">{{s.b}}</td><td style="{{s.st}}">{{s.c}}</td><td class="n" style="{{s.st}}">{{s.d}}</td><td class="n" style="{{s.st}}">{{s.e}}</td><td class="n" style="{{s.st}}">{{s.f}}</td><td class="n" style="{{s.st}}">{{s.g}}</td><td class="n" style="{{s.st}}">{{s.h}}</td><td class="n" style="{{s.si}}">{{s.i}}</td><td style="{{s.st}}">{{s.j}}</td><td style="{{s.st}}">{{s.k}}</td><td style="{{s.sl}}">{{s.l}}</td><td style="{{s.st}}">{{s.m}}</td></tr>
+      </sc-for>
+    </tbody>
+  </table>
+  <div style="display: flex; gap: 24px; font-family: Inter, sans-serif; font-size: 13px; color: #5A5A5F; flex-wrap: wrap">
+    <span>Valores e datas nativos do Excel (soma e filtro funcionam); nº da medição como texto (“0003C” mantém os zeros).</span>
+    <span>Célula laranja: conferir (saldo da Base diferente da conta; status × prazo).</span>
+    <span>Rodapé de impressão: página X de Y · gerado pelo Arquivos SPOBRAS.</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1500,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const brl = (v) => v == null ? '' : 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const H = [
+      ['3', '010/EX/2024', '12', 'EMEF Alfa', '1', '01/03/2025', '31/03/2025', '10/04/2025', 121800, 121800, 'Pago', '20/06/2025'],
+      ['3', '010/EX/2024', '12', 'EMEI Beta', '1', '01/03/2025', '31/03/2025', '10/04/2025', 95000, 95000, 'Pago', '20/06/2025'],
+      ['3', '010/EX/2024', '12', 'EMEF Alfa', '2', '01/04/2025', '30/04/2025', '12/05/2025', 213150, 213150, 'Pago', '20/08/2025'],
+      ['3', '010/EX/2024', '12', 'EMEI Beta', '2', '01/04/2025', '30/04/2025', '12/05/2025', 80500, 80500, 'Pago', '20/08/2025'],
+      ['3', '010/EX/2024', '12', 'EMEF Alfa', '3', '01/05/2025', '31/05/2025', '09/06/2025', 152554.5, 152554.5, 'Pago', '15/10/2025'],
+      ['3', '010/EX/2024', '12', 'EMEI Beta', '3', '01/10/2026', '31/10/2026', '', 76000, null, 'Em análise fiscal', ''],
+      ['3', '010/EX/2024', '12', 'EMEF Alfa', '0003C', '01/05/2025', '31/05/2025', '09/06/2025', 45000, 45000, 'Pago', '15/10/2025'],
+      ['3', '010/EX/2024', '12', 'EMEF Alfa', '4', '01/10/2026', '31/10/2026', '12/11/2026', 99470, null, 'Protocolada', ''],
+      ['4', '027/EX/2024', '15', 'CEI Gama', '1', '01/02/2025', '28/02/2025', '11/03/2025', 88000, 88000, 'Pago', '30/05/2025'],
+      ['4', '027/EX/2024', '15', 'CEI Gama', '2', '01/03/2025', '31/03/2025', '10/04/2025', 64960, 64960, 'Pago', '18/07/2025'],
+      ['4', '027/EX/2024', '15', 'CEI Gama', '3', '01/11/2026', '30/11/2026', '05/12/2026', 41000, null, 'Liberada para pagamento', ''],
+    ];
+    const hist = H.map((m, i) => ({ r: i + 5, a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5], g: m[6], h: m[7] || 'sem protocolo',
+      hs: m[7] ? '' : 'color: #8A4300; font-style: italic', i: brl(m[8]), j: brl(m[9]), k: m[10], l: m[11] }));
+    const o = '', laranja = 'background: #FFF0DD; color: #8A4300', sub = 'background: #EAF2F8; font-weight: 700', tot = 'background: #D9EAF7; font-weight: 700';
+    const S = [
+      ['EMEF Alfa', '3', '010/EX/2024', 1250000, -65.6, '-0,01%', 1249934.4, 625300, 624634.4, '10/02/2025', '31/01/2027', 'EM ANDAMENTO', 'Vence em 54 dias', o, o, o],
+      ['EMEI Beta', '3', '010/EX/2024', 980000, 49000, '5,00%', 1029000, 175500, 850000, '10/02/2025', '31/01/2027', 'EM ANDAMENTO', 'Vence em 54 dias', o, laranja, o],
+      ['Subtotal 010/EX/2024', '', '', 2230000, 48934.4, '2,19%', 2278934.4, 800800, 1474634.4, '', '', '', '', sub, sub, sub],
+      ['CEI Gama', '4', '027/EX/2024', 760000, -0.68, '0,00%', 759999.32, 152000, 607999.32, '03/01/2025', '31/03/2027', 'VENCIDO', 'Vence em 113 dias', o, o, laranja],
+      ['Subtotal 027/EX/2024', '', '', 760000, -0.68, '0,00%', 759999.32, 152000, 607999.32, '', '', '', '', sub, sub, sub],
+      ['Total da contratada', '', '', 2990000, 48933.72, '1,64%', 3038933.72, 952800, 2082633.72, '', '', '', '', tot, tot, tot],
+    ];
+    const sit = S.map((s, i) => ({ r: i + 20, a: s[0], b: s[1], c: s[2], d: brl(s[3]), e: brl(s[4]), f: s[5], g: brl(s[6]), h: brl(s[7]), i: brl(s[8]),
+      j: s[9], k: s[10], l: s[11], m: s[12], st: s[13], si: s[14] || s[13], sl: s[15] || s[13] }));
+    return { letras: 'ABCDEFGHIJKLM'.split(''), hist, sit };
+  }
+}
+</script>
+</body>
+</html>

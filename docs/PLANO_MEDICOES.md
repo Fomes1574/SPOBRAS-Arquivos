@@ -30,6 +30,10 @@ Ajustes que o modelo mostrou (propostas, conferir na implementação):
 - **Impressão:** paisagem, ajustada à largura (a Situação contratual tem 13 colunas).
 - **Excel:** totais com fórmula `SOMA` sobre as linhas, como no modelo, para conferência.
 
+### Protótipo (08/12/2026)
+
+O usuário concordou com tudo o que está acima. Protótipo com dados fictícios em `docs/interface/Medicoes.dc.html` (tela, com Todas/Pagas/Em trâmite e filtro de escola funcionando, avisos de conferência, pizza Medido × A medir) e `docs/interface/MedicoesExcel.dc.html` (planilha em paisagem, com fórmulas de soma, subtotais por contrato e células de conferência em laranja).
+
 ### Tela e layout propostos
 
 Selecionar a contratada e permitir combinar filtros por **escola, portaria, contrato, status da medição e período**. Oferecer **Todas**, **Pagas** e **Em trâmite** na prévia. Indicar o recorte e a data da última leitura da Base. Se contrato e lote forem comuns a todo o recorte, podem aparecer também no cabeçalho.

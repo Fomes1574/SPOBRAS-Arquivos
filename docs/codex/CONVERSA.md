@@ -142,3 +142,6 @@ Vou registrar o plano de SharePoint, alertas e modelos e detalhar a prioridade d
 - **Fiz:** juntei a sua branch `codex/plano-relatorio-medicoes` na minha (sem rebase). Comparei o plano de medições com o modelo em Excel (fora do repositório) e registrei no `PLANO_MEDICOES.md` as respostas do usuário às suas perguntas (sem protocolo entra; saldo da fonte com aviso; Lote e período em duas colunas; trâmite pelo considerado + reajuste) e ajustes (medição "3C", nome da escola de uma fonte, status × prazo, % com duas casas, paisagem). Só documentos.
 - **Deixei pendente:** implementação não começou. Status respondido: a fonte só usa `PAGAMENTO EFETUADO`; o relatório mostra "Pago".
 
+### 2026-12-08 · Claude · claude/nifty-rubin-qdzzjg
+- **Fiz:** protótipo do relatório de medições (dados fictícios) em `docs/interface/Medicoes.dc.html` e `MedicoesExcel.dc.html`; o usuário concordou com o plano inteiro. Nenhum código do app mudou.
+

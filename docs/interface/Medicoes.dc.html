@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Medições</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3F3F1}
+a{color:#1F5FA8}a:hover{color:#174a83}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{background:#1F4E78;color:#fff;font-weight:600;text-align:left;padding:8px 8px;white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid #E4E4E0;white-space:nowrap;color:#231F20}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+select,input{font:inherit;font-size:15px}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: Inter, system-ui, sans-serif; font-size: 15px; color: #231F20; background: #F3F3F1">
+  <nav aria-label="Menu" style="flex: 1 1 220px; max-width: 240px; background: #231F20; color: #E9E9E6; padding: 20px 12px; display: flex; flex-direction: column; gap: 4px">
+    <div style="font-weight: 700; font-size: 17px; padding: 6px 12px 18px; color: #fff">Arquivos SPOBRAS</div>
+    <a href="#" style="color: #E9E9E6; text-decoration: none; padding: 10px 12px; border-radius: 8px">Início</a>
+    <a href="#" style="color: #E9E9E6; text-decoration: none; padding: 10px 12px; border-radius: 8px">Relatório fotográfico</a>
+    <a href="#" style="color: #E9E9E6; text-decoration: none; padding: 10px 12px; border-radius: 8px">Cronograma</a>
+    <a href="#" style="color: #E9E9E6; text-decoration: none; padding: 10px 12px; border-radius: 8px">PDF</a>
+    <a href="#" style="color: #E9E9E6; text-decoration: none; padding: 10px 12px; border-radius: 8px">Base de dados</a>
+    <a href="#" aria-current="page" style="color: #fff; text-decoration: none; padding: 10px 12px; border-radius: 8px; background: #C8102E; font-weight: 600">Medições</a>
+    <a href="#" style="color: #E9E9E6; text-decoration: none; padding: 10px 12px; border-radius: 8px">Configurações</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 0; display: flex; flex-direction: column; gap: 20px">
+    <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+      <div>
+        <h1 style="margin: 0; font-size: 28px; line-height: 1.15">Relatório de medições — {{empresa}}</h1>
+        <p style="margin: 6px 0 0; color: #5A5A5F">Base lida em 08/12/2026 às 07:40 · prazos contados até 08/12/2026 · dados fictícios</p>
+      </div>
+      <div role="group" aria-label="Situação das medições" style="display: flex; background: #fff; border: 1px solid #D6D6D2; border-radius: 10px; padding: 4px; gap: 4px">
+        <button type="button" onClick="{{verTodas}}" style="{{estiloTodas}}">Todas</button>
+        <button type="button" onClick="{{verPagas}}" style="{{estiloPagas}}">Pagas</button>
+        <button type="button" onClick="{{verTramite}}" style="{{estiloTramite}}">Em trâmite</button>
+      </div>
+    </header>
+
+    <section aria-label="Filtros" style="background: #fff; border: 1px solid #D6D6D2; border-radius: 10px; padding: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px">
+      <label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #5A5A5F">Contratada
+        <select style="height: 40px; border: 1px solid #D6D6D2; border-radius: 8px; padding: 0 8px; color: #231F20"><option>Construtora Alfa Ltda</option><option>Engenharia Beta S.A.</option></select></label>
+      <label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #5A5A5F">Escola
+        <select onChange="{{escolher}}" style="height: 40px; border: 1px solid #D6D6D2; border-radius: 8px; padding: 0 8px; color: #231F20"><option value="">Todas</option><option>EMEF Alfa</option><option>EMEI Beta</option><option>CEI Gama</option></select></label>
+      <label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #5A5A5F">Portaria
+        <select style="height: 40px; border: 1px solid #D6D6D2; border-radius: 8px; padding: 0 8px; color: #231F20"><option>Todas</option><option>3</option><option>4</option></select></label>
+      <label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #5A5A5F">Contrato
+        <select style="height: 40px; border: 1px solid #D6D6D2; border-radius: 8px; padding: 0 8px; color: #231F20"><option>Todos</option><option>010/EX/2024</option><option>027/EX/2024</option></select></label>
+      <label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #5A5A5F">Status da medição
+        <select style="height: 40px; border: 1px solid #D6D6D2; border-radius: 8px; padding: 0 8px; color: #231F20"><option>Todos</option><option>Pago</option><option>Protocolada</option><option>Em análise fiscal</option></select></label>
+      <label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #5A5A5F">Período de
+        <input type="text" value="01/2025" style="height: 38px; border: 1px solid #D6D6D2; border-radius: 8px; padding: 0 8px"></label>
+      <label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #5A5A5F">até
+        <input type="text" value="12/2026" style="height: 38px; border: 1px solid #D6D6D2; border-radius: 8px; padding: 0 8px"></label>
+    </section>
+
+    <section aria-label="Indicadores" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px">
+      <div style="background: #fff; border: 1px solid #D6D6D2; border-radius: 10px; padding: 16px">
+        <div style="font-size: 13px; color: #5A5A5F">Total pago no recorte</div>
+        <div style="font-size: 26px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums">{{totalPago}}</div>
+        <div style="font-size: 13px; color: #5A5A5F">{{qtdPagas}}</div>
+      </div>
+      <div style="background: #fff; border: 1px solid #D6D6D2; border-radius: 10px; padding: 16px">
+        <div style="font-size: 13px; color: #5A5A5F">Em trâmite (considerado + reajuste)</div>
+        <div style="font-size: 26px; font-weight: 700; margin-top: 4px; color: #8A4300; font-variant-numeric: tabular-nums">{{totalTramite}}</div>
+        <div style="font-size: 13px; color: #5A5A5F">{{qtdTramite}}</div>
+      </div>
+      <div style="background: #fff; border: 1px solid #D6D6D2; border-radius: 10px; padding: 16px; display: flex; gap: 14px; align-items: center">
+        <svg width="84" height="84" viewBox="0 0 42 42" role="img" aria-label="Medido e a medir">
+          <circle cx="21" cy="21" r="15.915" fill="none" stroke="#D9EAF7" stroke-width="7"></circle>
+          <circle cx="21" cy="21" r="15.915" fill="none" stroke="#1F4E78" stroke-width="7" stroke-dasharray="{{pizza}}" stroke-dashoffset="25"></circle>
+        </svg>
+        <div style="font-size: 13px; line-height: 1.5">
+          <div><span style="display: inline-block; width: 10px; height: 10px; background: #1F4E78; border-radius: 2px"></span> Medido {{pctMedido}}</div>
+          <div><span style="display: inline-block; width: 10px; height: 10px; background: #D9EAF7; border: 1px solid #9DB8D0; border-radius: 2px"></span> A medir {{pctAMedir}}</div>
+          <div style="color: #5A5A5F">{{recortePizza}}</div>
+        </div>
+      </div>
+    </section>
+
+    <section aria-label="Avisos" style="background: #FFF4E5; border: 1px solid #F0C27B; border-radius: 10px; padding: 12px 16px; color: #5C2D00; font-size: 14px; line-height: 1.5">
+      <strong>Conferir antes de gerar (2)</strong>
+      <ul style="margin: 6px 0 0; padding-left: 20px">
+        <li>EMEI Beta · 010/EX/2024: o saldo a medir da Base (R$ 850.000,00) não bate com contratado c/ aditamento − medido (R$ 853.500,00). O relatório usa o da Base.</li>
+        <li>CEI Gama · 027/EX/2024: status do contrato "VENCIDO", mas o término é 31/03/2027 (vence em 113 dias).</li>
+      </ul>
+    </section>
+
+    <section aria-label="Histórico de medições" style="background: #fff; border: 1px solid #D6D6D2; border-radius: 10px; padding: 16px">
+      <h2 style="margin: 0 0 4px; font-size: 18px">Histórico de medições</h2>
+      <p style="margin: 0 0 12px; color: #5A5A5F; font-size: 13px">Ordem: portaria, contrato e número da medição (3 antes de 3C, 3C antes de 4). {{qtdLinhas}}</p>
+      <div style="overflow-x: auto">
+        <table>
+          <thead><tr><th>Portaria</th><th>Contrato</th><th>Lote</th><th>Escola</th><th>Nº med.</th><th>Início</th><th>Fim</th><th>Protocolo</th><th class="n">Valor da medição c/ reajuste</th><th class="n">Valor pago</th><th>Status</th><th>Pagamento</th></tr></thead>
+          <tbody>
+            <sc-for list="{{linhas}}" as="l" hint-placeholder-count="8">
+              <tr style="{{l.fundo}}"><td>{{l.portaria}}</td><td>{{l.contrato}}</td><td>{{l.lote}}</td><td>{{l.escola}}</td><td>{{l.med}}</td><td>{{l.ini}}</td><td>{{l.fim}}</td><td style="{{l.estiloProt}}">{{l.prot}}</td><td class="n">{{l.valor}}</td><td class="n">{{l.pago}}</td><td><span style="{{l.chip}}">{{l.status}}</span></td><td>{{l.dataPag}}</td></tr>
+            </sc-for>
+            <tr style="background: #EAF2F8; font-weight: 700"><td colspan="8">Total do recorte</td><td class="n">{{totalValor}}</td><td class="n">{{totalPago}}</td><td colspan="2"></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-label="Situação contratual" style="background: #fff; border: 1px solid #D6D6D2; border-radius: 10px; padding: 16px">
+      <h2 style="margin: 0 0 4px; font-size: 18px">Situação contratual</h2>
+      <p style="margin: 0 0 12px; color: #5A5A5F; font-size: 13px">Uma linha por escola e contrato. Medido e saldo vêm da Base; % aditado = aditivo ÷ valor original.</p>
+      <div style="overflow-x: auto">
+        <table>
+          <thead><tr><th>Escola</th><th>Portaria</th><th>Contrato</th><th class="n">Valor original</th><th class="n">Aditivo</th><th class="n">% aditado</th><th class="n">Contratado c/ aditamento</th><th class="n">Medido acumulado</th><th class="n">Saldo a medir</th><th>Data da OS</th><th>Término</th><th>Status do contrato</th><th>Prazo</th></tr></thead>
+          <tbody>
+            <sc-for list="{{obras}}" as="o" hint-placeholder-count="5">
+              <tr style="{{o.fundo}}"><td>{{o.escola}}</td><td>{{o.portaria}}</td><td>{{o.contrato}}</td><td class="n">{{o.original}}</td><td class="n">{{o.aditivo}}</td><td class="n">{{o.pct}}</td><td class="n">{{o.total}}</td><td class="n">{{o.medido}}</td><td class="n" style="{{o.estiloSaldo}}">{{o.saldo}}</td><td>{{o.os}}</td><td>{{o.termino}}</td><td style="{{o.estiloStatus}}">{{o.status}}</td><td>{{o.prazo}}</td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer style="position: sticky; bottom: 0; background: #fff; border-top: 1px solid #D6D6D2; margin: 0 -32px; padding: 12px 32px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+      <div style="font-size: 14px; color: #5A5A5F">Salvar em <strong style="color: #231F20">Documentos\Medições</strong> · “Relatório de medições - Construtora Alfa (08-12-2026).xlsx”</div>
+      <div style="display: flex; gap: 10px">
+        <button type="button" style="height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid #D6D6D2; background: #fff; font: inherit; font-weight: 600">Gerar PDF</button>
+        <button type="button" style="height: 44px; padding: 0 22px; border-radius: 8px; border: 0; background: #C8102E; color: #fff; font: inherit; font-weight: 600">Gerar Excel</button>
+      </div>
+    </footer>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { ver: 'todas', escola: '' }; }
+  renderVals() {
+    const brl = (v) => v == null ? '' : 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const M = [
+      ['3', '010/EX/2024', '12', 'EMEF Alfa', '1', '01/03/2025', '31/03/2025', '10/04/2025', 120000, 1800, 121800, 'PAGAMENTO EFETUADO', '20/06/2025'],
+      ['3', '010/EX/2024', '12', 'EMEI Beta', '1', '01/03/2025', '31/03/2025', '10/04/2025', 95000, 0, 95000, 'PAGAMENTO EFETUADO', '20/06/2025'],
+      ['3', '010/EX/2024', '12', 'EMEF Alfa', '2', '01/04/2025', '30/04/2025', '12/05/2025', 210000, 3150, 213150, 'PAGAMENTO EFETUADO', '20/08/2025'],
+      ['3', '010/EX/2024', '12', 'EMEI Beta', '2', '01/04/2025', '30/04/2025', '12/05/2025', 80500, 0, 80500, 'PAGAMENTO EFETUADO', '20/08/2025'],
+      ['3', '010/EX/2024', '12', 'EMEF Alfa', '4', '01/10/2026', '31/10/2026', '12/11/2026', 98000, 1470, null, 'PROTOCOLADA', ''],
+      ['3', '010/EX/2024', '12', 'EMEF Alfa', '0003C', '01/05/2025', '31/05/2025', '09/06/2025', 45000, 0, 45000, 'PAGAMENTO EFETUADO', '15/10/2025'],
+      ['3', '010/EX/2024', '12', 'EMEF Alfa', '3', '01/05/2025', '31/05/2025', '09/06/2025', 150300, 2254.5, 152554.5, 'PAGAMENTO EFETUADO', '15/10/2025'],
+      ['3', '010/EX/2024', '12', 'EMEI Beta', '3', '01/10/2026', '31/10/2026', '', 76000, 0, null, 'EM ANÁLISE FISCAL', ''],
+      ['4', '027/EX/2024', '15', 'CEI Gama', '1', '01/02/2025', '28/02/2025', '11/03/2025', 88000, 0, 88000, 'PAGAMENTO EFETUADO', '30/05/2025'],
+      ['4', '027/EX/2024', '15', 'CEI Gama', '2', '01/03/2025', '31/03/2025', '10/04/2025', 64000, 960, 64960, 'PAGAMENTO EFETUADO', '18/07/2025'],
+      ['4', '027/EX/2024', '15', 'CEI Gama', '3', '01/11/2026', '30/11/2026', '05/12/2026', 41000, 0, null, 'LIBERADA PARA PAGAMENTO', ''],
+    ];
+    const chave = (m) => { const r = /^0*(\d+)([A-Z]*)$/i.exec(m) || [0, 0, m]; return [Number(r[1]), r[2] || '']; };
+    const ordem = (a, b) => (+a[0] - +b[0]) || a[1].localeCompare(b[1], 'pt-BR', { numeric: true })
+      || (chave(a[4])[0] - chave(b[4])[0]) || chave(a[4])[1].localeCompare(chave(b[4])[1]) || a[3].localeCompare(b[3]);
+    const { ver, escola } = this.state;
+    const pago = (m) => m[11] === 'PAGAMENTO EFETUADO';
+    const linhas = M.slice().sort(ordem)
+      .filter((m) => !escola || m[3] === escola)
+      .filter((m) => ver === 'todas' || (ver === 'pagas' ? pago(m) : !pago(m)))
+      .map((m, i) => ({
+        portaria: m[0], contrato: m[1], lote: m[2], escola: m[3], med: m[4], ini: m[5], fim: m[6],
+        prot: m[7] || 'sem protocolo', estiloProt: m[7] ? '' : 'color: #8A4300; font-style: italic',
+        valor: brl(m[8] + m[9]), pago: brl(m[10]), dataPag: m[12],
+        status: pago(m) ? 'Pago' : m[11].charAt(0) + m[11].slice(1).toLowerCase(),
+        chip: pago(m) ? 'background: #E3F0E8; color: #1E5631; padding: 2px 8px; border-radius: 10px; font-weight: 600'
+          : 'background: #FFF0DD; color: #8A4300; padding: 2px 8px; border-radius: 10px; font-weight: 600',
+        fundo: i % 2 ? 'background: #FAFAF8' : '',
+      }));
+    const visiveis = M.filter((m) => (!escola || m[3] === escola) && (ver === 'todas' || (ver === 'pagas' ? pago(m) : !pago(m))));
+    const somaPago = visiveis.reduce((s, m) => s + (m[10] || 0), 0);
+    const tramite = visiveis.filter((m) => !pago(m));
+    const O = [
+      ['EMEF Alfa', '3', '010/EX/2024', 1250000, -65.6, 625300, 624634.4, '10/02/2025', '31/01/2027', 'EM ANDAMENTO', 54],
+      ['EMEI Beta', '3', '010/EX/2024', 980000, 49000, 175500, 850000, '10/02/2025', '31/01/2027', 'EM ANDAMENTO', 54],
+      ['CEI Gama', '4', '027/EX/2024', 760000, -0.68, 152000, 607999.32, '03/01/2025', '31/03/2027', 'VENCIDO', 113],
+    ].filter((o) => !escola || o[0] === escola);
+    const pct = (a, b) => b ? (a / b * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%' : '—';
+    const prazo = (d) => d > 1 ? `Vence em ${d} dias` : d === 1 ? 'Vence amanhã' : d === 0 ? 'Vence hoje' : `Vencido há ${-d} dias`;
+    const obras = [];
+    let soma = null;
+    const fecha = (rot, g, forte) => obras.push({ escola: rot, portaria: '', contrato: '', original: brl(g.o), aditivo: brl(g.a), pct: pct(g.a, g.o), total: brl(g.o + g.a), medido: brl(g.m), saldo: brl(g.s), os: '', termino: '', status: '', prazo: '', estiloSaldo: '', estiloStatus: '', fundo: forte ? 'background: #D9EAF7; font-weight: 700' : 'background: #EAF2F8; font-weight: 600' });
+    const geral = { o: 0, a: 0, m: 0, s: 0 };
+    O.forEach((o, i) => {
+      if (!soma || soma.c !== o[2]) { if (soma) fecha(`Subtotal ${soma.c}`, soma); soma = { c: o[2], o: 0, a: 0, m: 0, s: 0 }; }
+      for (const g of [soma, geral]) { g.o += o[3]; g.a += o[4]; g.m += o[5]; g.s += o[6]; }
+      const diverge = Math.abs(o[3] + o[4] - o[5] - o[6]) > 0.005;
+      const discorda = o[9] === 'VENCIDO' && o[10] >= 0;
+      obras.push({ escola: o[0], portaria: o[1], contrato: o[2], original: brl(o[3]), aditivo: brl(o[4]), pct: pct(o[4], o[3]), total: brl(o[3] + o[4]),
+        medido: brl(o[5]), saldo: brl(o[6]) + (diverge ? ' ⚠' : ''), os: o[7], termino: o[8], status: o[9], prazo: prazo(o[10]),
+        estiloSaldo: diverge ? 'background: #FFF0DD; color: #8A4300' : '', estiloStatus: discorda ? 'background: #FFF0DD; color: #8A4300; font-weight: 600' : '', fundo: '' });
+      if (i === O.length - 1) fecha(`Subtotal ${soma.c}`, soma);
+    });
+    if (O.length) fecha('Total da contratada', geral, true);
+    const base = geral.m + geral.s;
+    const pm = base ? geral.m / base * 100 : 0;
+    const botao = (ativo) => `height: 36px; padding: 0 14px; border-radius: 7px; border: 0; font: inherit; font-weight: 600; ${ativo ? 'background: #231F20; color: #fff' : 'background: transparent; color: #231F20'}`;
+    const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+    return {
+      empresa: 'Construtora Alfa Ltda',
+      verTodas: () => this.setState({ ver: 'todas' }), verPagas: () => this.setState({ ver: 'pagas' }), verTramite: () => this.setState({ ver: 'tramite' }),
+      estiloTodas: botao(ver === 'todas'), estiloPagas: botao(ver === 'pagas'), estiloTramite: botao(ver === 'tramite'),
+      escolher: (e) => this.setState({ escola: e.target.value }),
+      linhas, obras,
+      qtdLinhas: plural(linhas.length, 'medição', 'medições') + ' no recorte.',
+      totalPago: brl(somaPago), qtdPagas: plural(visiveis.filter(pago).length, 'medição paga', 'medições pagas'),
+      totalTramite: brl(tramite.reduce((s, m) => s + m[8] + m[9], 0)), qtdTramite: plural(tramite.length, 'medição', 'medições') + (tramite.some((m) => !m[7]) ? ` (${tramite.filter((m) => !m[7]).length} sem protocolo)` : ''),
+      totalValor: brl(visiveis.reduce((s, m) => s + m[8] + m[9], 0)),
+      pizza: `${pm.toFixed(2)} ${(100 - pm).toFixed(2)}`,
+      pctMedido: pct(geral.m, base), pctAMedir: pct(geral.s, base),
+      recortePizza: escola ? escola : 'Todos os contratos do recorte',
+    };
+  }
+}
+</script>
+</body>
+</html>
