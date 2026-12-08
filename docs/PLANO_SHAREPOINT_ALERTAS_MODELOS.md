@@ -1,6 +1,6 @@
 # SharePoint, alertas e biblioteca de modelos
 
-Ideias registradas em 08/12/2026. Prioridade atual: [Relatório de medições](PLANO_MEDICOES.md).
+Ideias registradas em 08/12/2026. O relatório de medições já está pronto (`ARQUITETURA.md`, seção 13.8).
 
 ## Premissa de custo
 

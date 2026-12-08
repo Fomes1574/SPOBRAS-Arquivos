@@ -1,0 +1,328 @@
+<UserControl x:Class="Spobras.App.Telas.MedicoesPainel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="clr-namespace:Spobras.App.Telas">
+    <!-- Relatorio de medicoes de uma contratada: filtros, previa (as mesmas tabelas do PDF) e exportacao.
+         Modelo: docs/interface/Medicoes.dc.html -->
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="AzulTabela" Color="#1F4E78" />
+        <SolidColorBrush x:Key="FundoTotal" Color="#E8F0F8" />
+        <SolidColorBrush x:Key="Zebra" Color="#F7F9FB" />
+
+        <Style x:Key="Centro" TargetType="TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="Padding" Value="6,0" />
+        </Style>
+
+        <Style x:Key="Tabela" TargetType="DataGrid">
+            <Setter Property="AutoGenerateColumns" Value="False" />
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="CanUserAddRows" Value="False" />
+            <Setter Property="CanUserSortColumns" Value="False" />
+            <Setter Property="CanUserReorderColumns" Value="False" />
+            <Setter Property="HeadersVisibility" Value="Column" />
+            <Setter Property="GridLinesVisibility" Value="All" />
+            <Setter Property="HorizontalGridLinesBrush" Value="#D9DEE5" />
+            <Setter Property="VerticalGridLinesBrush" Value="#D9DEE5" />
+            <Setter Property="BorderBrush" Value="#D9DEE5" />
+            <Setter Property="RowHeight" Value="26" />
+            <Setter Property="AlternationCount" Value="2" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ColumnHeaderStyle">
+                <Setter.Value>
+                    <Style TargetType="DataGridColumnHeader">
+                        <Setter Property="Background" Value="{StaticResource AzulTabela}" />
+                        <Setter Property="Foreground" Value="White" />
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                        <Setter Property="HorizontalContentAlignment" Value="Center" />
+                        <Setter Property="Padding" Value="8,6" />
+                        <Setter Property="BorderBrush" Value="#2C5F8C" />
+                        <Setter Property="BorderThickness" Value="0,0,1,0" />
+                        <Setter Property="ContentTemplate">
+                            <Setter.Value>
+                                <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center" /></DataTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="RowStyle">
+                <Setter.Value>
+                    <Style TargetType="DataGridRow">
+                        <Style.Triggers>
+                            <Trigger Property="ItemsControl.AlternationIndex" Value="1">
+                                <Setter Property="Background" Value="{StaticResource Zebra}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding Total}" Value="True">
+                                <Setter Property="Background" Value="{StaticResource FundoTotal}" />
+                                <Setter Property="FontWeight" Value="Bold" />
+                                <Setter Property="BorderBrush" Value="{StaticResource AzulTabela}" />
+                                <Setter Property="BorderThickness" Value="0,2,0,0" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="CellStyle">
+                <Setter.Value>
+                    <Style TargetType="DataGridCell">
+                        <Setter Property="BorderThickness" Value="0" />
+                        <Setter Property="Foreground" Value="{StaticResource Preto}" />
+                        <Setter Property="Background" Value="Transparent" />
+                        <Style.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="{StaticResource AzulClaro}" />
+                                <Setter Property="Foreground" Value="{StaticResource Preto}" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Secao" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{StaticResource AzulTabela}" />
+            <Setter Property="Margin" Value="0,18,0,8" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+
+        <Style x:Key="Recorte" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Fundo" CornerRadius="8" Padding="14,6" Margin="0,0,8,0" MinHeight="36" BorderThickness="1"
+                                BorderBrush="{StaticResource Borda}" Background="{StaticResource Branco}">
+                            <ContentPresenter VerticalAlignment="Center" TextElement.FontWeight="SemiBold" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Fundo" Property="Background" Value="{StaticResource Azul}" />
+                                <Setter TargetName="Fundo" Property="BorderBrush" Value="{StaticResource Azul}" />
+                                <Setter Property="Foreground" Value="{StaticResource Branco}" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Fundo" Property="BorderBrush" Value="{StaticResource Azul}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MinHeight="200" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Filtros -->
+        <Border Style="{StaticResource Painel}" Margin="0,16,0,0" Padding="20,14">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource BotaoSecundario}" Content="Limpar filtros" Margin="12,0,0,0" Command="{Binding LimparFiltrosCommand}" />
+                    <TextBlock DockPanel.Dock="Left" Text="Contratada" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <ComboBox ItemsSource="{Binding Contratadas}" SelectedItem="{Binding Contratada}" IsEditable="False" MinWidth="320" MaxWidth="560"
+                              HorizontalAlignment="Left" AutomationProperties.Name="Contratada do relatório" ToolTip="Um relatório por contratada" />
+                </DockPanel>
+                <UniformGrid Rows="1" Margin="-6,12,-6,0">
+                    <StackPanel Margin="6,0">
+                        <t:FiltroMultiplo Rotulo="Escola" Plural="escolas" Itens="{Binding Escolas}" Selecionados="{Binding Escola}" />
+                    </StackPanel>
+                    <StackPanel Margin="6,0">
+                        <t:FiltroMultiplo Rotulo="Portaria" Plural="portarias" Itens="{Binding Portarias}" Selecionados="{Binding Portaria}" />
+                    </StackPanel>
+                    <StackPanel Margin="6,0">
+                        <t:FiltroMultiplo Rotulo="Contrato" Plural="contratos" Itens="{Binding Contratos}" Selecionados="{Binding Contrato}" />
+                    </StackPanel>
+                    <StackPanel Margin="6,0">
+                        <t:FiltroMultiplo Rotulo="Status da medição" Plural="status" Itens="{Binding StatusDisponiveis}" Selecionados="{Binding Status}" />
+                    </StackPanel>
+                    <StackPanel Margin="6,0">
+                        <TextBlock Text="Período de" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <TextBox t:Mascaras.Data="True" Text="{Binding De, UpdateSourceTrigger=PropertyChanged, Delay=400}"
+                                 AutomationProperties.Name="Período da medição a partir de, dia mês ano" />
+                    </StackPanel>
+                    <StackPanel Margin="6,0">
+                        <TextBlock Text="até" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <TextBox t:Mascaras.Data="True" Text="{Binding Ate, UpdateSourceTrigger=PropertyChanged, Delay=400}"
+                                 AutomationProperties.Name="Período da medição até, dia mês ano" />
+                    </StackPanel>
+                </UniformGrid>
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <TextBlock Text="Medições" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <RadioButton Style="{StaticResource Recorte}" GroupName="RecorteMedicoes" Content="Todas"
+                                 IsChecked="{Binding Recorte, Converter={StaticResource EnumIgual}, ConverterParameter=Todas}" />
+                    <RadioButton Style="{StaticResource Recorte}" GroupName="RecorteMedicoes" Content="Pagas"
+                                 IsChecked="{Binding Recorte, Converter={StaticResource EnumIgual}, ConverterParameter=Pagas}" />
+                    <RadioButton Style="{StaticResource Recorte}" GroupName="RecorteMedicoes" Content="Em trâmite"
+                                 IsChecked="{Binding Recorte, Converter={StaticResource EnumIgual}, ConverterParameter=EmTramite}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Previa -->
+        <Border Grid.Row="1" Style="{StaticResource Painel}" Margin="0,16,0,0" Padding="24,18">
+            <Grid>
+                <TextBlock Text="{Binding Aviso}" Style="{StaticResource Texto2}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                           TextWrapping="Wrap" Margin="20" Visibility="{Binding TemRelatorio, Converter={StaticResource VisivelSeNao}}" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="{Binding TemRelatorio, Converter={StaticResource Visivel}}">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Leitura}" Style="{StaticResource Texto2}" FontSize="13" VerticalAlignment="Top" />
+                            <StackPanel>
+                                <TextBlock Text="{Binding Titulo}" FontSize="20" FontWeight="Bold" Foreground="#17365D" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto2}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                        <Border BorderBrush="{StaticResource AzulTabela}" BorderThickness="0,0,0,3" Margin="0,10,0,0" />
+
+                        <TextBlock Text="Execução financeira" Style="{StaticResource Secao}" />
+                        <ItemsControl ItemsSource="{Binding Indicadores}" Focusable="False">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,0,8,0" BorderBrush="#D9DEE5" BorderThickness="1,3,1,1" Padding="10,8">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Rotulo}" Style="{StaticResource Texto2}" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Valor}" FontWeight="Bold" FontSize="16" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="{Binding TituloSituacao}" Style="{StaticResource Secao}" />
+                        <DataGrid Style="{StaticResource Tabela}" ItemsSource="{Binding Situacao}" AutomationProperties.Name="Situação contratual">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Escola" Binding="{Binding Escola}" ElementStyle="{StaticResource Centro}" Width="2*" />
+                                <DataGridTextColumn Header="Portaria" Binding="{Binding Portaria}" ElementStyle="{StaticResource Centro}" Width="*" />
+                                <DataGridTextColumn Header="Contrato" Binding="{Binding Contrato}" ElementStyle="{StaticResource Centro}" Width="*" />
+                                <DataGridTextColumn Header="Valor original" Binding="{Binding Original}" ElementStyle="{StaticResource Centro}" Width="*" />
+                                <DataGridTextColumn Header="Aditivo" Binding="{Binding Aditivo}" ElementStyle="{StaticResource Centro}" Width="*" />
+                                <DataGridTextColumn Header="% aditado" Binding="{Binding PercentualAditado}" ElementStyle="{StaticResource Centro}" Width="0.7*" />
+                                <DataGridTextColumn Header="Contratado c/ aditamento" Binding="{Binding Contratado}" ElementStyle="{StaticResource Centro}" Width="1.2*" />
+                                <DataGridTextColumn Header="Medido acumulado" Binding="{Binding Medido}" ElementStyle="{StaticResource Centro}" Width="*" />
+                                <DataGridTextColumn Header="Saldo a medir" Binding="{Binding Saldo}" ElementStyle="{StaticResource Centro}" Width="*" />
+                                <DataGridTextColumn Header="Data da OS" Binding="{Binding DataOs}" ElementStyle="{StaticResource Centro}" Width="0.8*" />
+                                <DataGridTextColumn Header="Término" Binding="{Binding Termino}" ElementStyle="{StaticResource Centro}" Width="0.8*" />
+                                <DataGridTextColumn Header="Status do contrato" Binding="{Binding Status}" ElementStyle="{StaticResource Centro}" Width="*" />
+                                <DataGridTemplateColumn Header="Prazo restante" Width="*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Prazo}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Centro}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Vencido}" Value="True">
+                                                                <Setter Property="Foreground" Value="#A1121F" />
+                                                                <Setter Property="FontWeight" Value="Bold" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <StackPanel Visibility="{Binding TemResumoPorContrato, Converter={StaticResource Visivel}}">
+                            <TextBlock Text="Resumo por contrato" Style="{StaticResource Secao}" />
+                            <DataGrid Style="{StaticResource Tabela}" ItemsSource="{Binding ResumoPorContrato}" AutomationProperties.Name="Resumo por contrato">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Contrato" Binding="{Binding Contrato}" ElementStyle="{StaticResource Centro}" Width="*" />
+                                    <DataGridTextColumn Header="Portaria" Binding="{Binding Portaria}" ElementStyle="{StaticResource Centro}" Width="0.7*" />
+                                    <DataGridTextColumn Header="Lote" Binding="{Binding Lote}" ElementStyle="{StaticResource Centro}" Width="0.7*" />
+                                    <DataGridTextColumn Header="Escolas" Binding="{Binding Escolas}" ElementStyle="{StaticResource Centro}" Width="0.6*" />
+                                    <DataGridTextColumn Header="Contratado c/ aditamento" Binding="{Binding Contratado}" ElementStyle="{StaticResource Centro}" Width="1.2*" />
+                                    <DataGridTextColumn Header="Medido acumulado" Binding="{Binding Medido}" ElementStyle="{StaticResource Centro}" Width="*" />
+                                    <DataGridTextColumn Header="Saldo a medir" Binding="{Binding Saldo}" ElementStyle="{StaticResource Centro}" Width="*" />
+                                    <DataGridTextColumn Header="% medido" Binding="{Binding PercentualMedido}" ElementStyle="{StaticResource Centro}" Width="0.7*" />
+                                    <DataGridTextColumn Header="Total pago" Binding="{Binding Pago}" ElementStyle="{StaticResource Centro}" Width="*" />
+                                    <DataGridTextColumn Header="Em trâmite" Binding="{Binding Tramite}" ElementStyle="{StaticResource Centro}" Width="*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+
+                        <TextBlock Text="Histórico de medições" Style="{StaticResource Secao}" />
+                        <TextBlock Text="Nenhuma medição com esses filtros." Style="{StaticResource Texto2}" HorizontalAlignment="Center" Margin="0,8"
+                                   Visibility="{Binding TemHistorico, Converter={StaticResource VisivelSeNao}}" />
+                        <DataGrid Style="{StaticResource Tabela}" ItemsSource="{Binding Historico}" AutomationProperties.Name="Histórico de medições"
+                                  Visibility="{Binding TemHistorico, Converter={StaticResource Visivel}}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Portaria" Binding="{Binding Portaria}" ElementStyle="{StaticResource Centro}" Width="0.6*" />
+                                <DataGridTextColumn Header="Contrato" Binding="{Binding Contrato}" ElementStyle="{StaticResource Centro}" Width="*" />
+                                <DataGridTextColumn Header="Lote" Binding="{Binding Lote}" ElementStyle="{StaticResource Centro}" Width="0.7*" />
+                                <DataGridTextColumn Header="Escola" Binding="{Binding Escola}" ElementStyle="{StaticResource Centro}" Width="2*" />
+                                <DataGridTextColumn Header="Nº med." Binding="{Binding Numero}" ElementStyle="{StaticResource Centro}" Width="0.6*" />
+                                <DataGridTextColumn Header="Início" Binding="{Binding Inicio}" ElementStyle="{StaticResource Centro}" Width="0.8*" />
+                                <DataGridTextColumn Header="Fim" Binding="{Binding Fim}" ElementStyle="{StaticResource Centro}" Width="0.8*" />
+                                <DataGridTemplateColumn Header="Protocolo" Width="0.9*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Protocolo}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Centro}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SemProtocolo}" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource Laranja}" />
+                                                                <Setter Property="FontStyle" Value="Italic" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Valor da medição" Binding="{Binding Valor}" ElementStyle="{StaticResource Centro}" Width="*" />
+                                <DataGridTextColumn Header="Valor pago" Binding="{Binding Pago}" ElementStyle="{StaticResource Centro}" Width="*" />
+                                <DataGridTemplateColumn Header="Status" Width="1.2*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Status}" FontWeight="SemiBold" Foreground="{StaticResource AzulTabela}" TextWrapping="Wrap">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Centro}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Paga}" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource Verde}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Pagamento" Binding="{Binding Pagamento}" ElementStyle="{StaticResource Centro}" Width="0.8*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+
+        <!-- Exportar -->
+        <StackPanel Grid.Row="2" Margin="0,12,0,0">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource BotaoPrimario}" Content="Gerar PDF" Margin="12,0,0,0" Command="{Binding ExportarPdfCommand}"
+                        IsEnabled="{Binding TemRelatorio}" ToolTip="PDF em A4 paisagem com o relatório deste filtro (por escola, por contrato ou da contratada)" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource BotaoSecundario}" Content="Gerar Excel" Margin="12,0,0,0" Command="{Binding ExportarExcelCommand}"
+                        IsEnabled="{Binding TemRelatorio}" ToolTip="Planilha com as mesmas tabelas, valores em número e totais com fórmula" />
+                <DockPanel VerticalAlignment="Center" Visibility="{Binding Resultado, Converter={StaticResource VisivelSe}}">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource BotaoLink}" Content="Mostrar na pasta" Margin="12,0,0,0" VerticalAlignment="Center"
+                            Command="{Binding AbrirExportacaoCommand}" Visibility="{Binding PodeAbrirExportacao, Converter={StaticResource Visivel}}" />
+                    <TextBlock Text="{Binding Resultado}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+            </DockPanel>
+        </StackPanel>
+    </Grid>
+</UserControl>

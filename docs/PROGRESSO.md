@@ -1,13 +1,12 @@
 # Progresso
 
 
-## Relatório de medições e ideias de SharePoint (08/12/2026)
+## Relatório de medições (08/12/2026)
 
-- Dois resumos em Excel foram analisados fora do repositório. O plano de [Medições](PLANO_MEDICOES.md) registra a nova prioridade: histórico das medições pagas e em trâmite, valor pago, empreendimento e portaria. A Situação contratual segue embaixo e a saída fica sem dotação e sem empenho disponível.
-- A [proposta de SharePoint, alertas e biblioteca de modelos](PLANO_SHAREPOINT_ALERTAS_MODELOS.md) ficou registrada para uma etapa futura, com a premissa de custo adicional zero.
-- **Respondido (08/12/2026):** sem protocolo entra (marcada); saldo calculado (contratado c/ aditamento − medido), sem aviso; Lote e período em duas colunas no histórico; trâmite pelo considerado + reajuste. Ver `PLANO_MEDICOES.md`. Status: a fonte usa `PAGAMENTO EFETUADO`, que o relatório mostra como "Pago".
-- **Protótipo (08/12/2026):** tela, Excel e PDF (por contrato e por escola, A4 paisagem) em `docs/interface/Medicoes*.dc.html`, com os ajustes do usuário (centralizado, sem avisos, Total por tabela, Resumo por contrato, "Vencido há N dias"). Implementação não começou.
-- **Perguntas que estavam abertas:** o relatório inclui as medições em análise fiscal ou devolução fiscal ainda sem data de protocolo, seguindo a regra da Base, ou começa somente após o protocolo? Para o subtotal em trâmite, mostramos o valor considerado mais reajuste (indicador atual) ou mantemos apenas o valor protocolado separado por situação? A fonte oficial usa também o status `PAGO` ou apenas `PAGAMENTO EFETUADO`?
+- **Pronto (PC):** aba **Medições** na tela Base. Um relatório por contratada, com filtros (escola, portaria, contrato, status, período; Todas, Pagas ou Em trâmite), prévia e exportação em **PDF A4 paisagem** (por escola, por contrato ou da contratada) e **Excel** com fórmulas. Saldo calculado, "Vencido há N dias", "Pago", tudo centralizado, Total por tabela e Resumo por contrato. Detalhes em `ARQUITETURA.md`, seção 13.8.
+- **Testado:** suítes do Linux; tela, VM e foto da tela no CI do Windows. PDFs conferidos em imagem (contrato, escola, contratada e 70 medições com nome longo de escola).
+- **Decidido nesta implementação (conferir com o usuário):** contrato concluído mostra "Encerrado" no prazo (não "Vencido"); medição não paga de contrato concluído não entra; o período filtra pelo início da medição; o Resumo por contrato só aparece com mais de um contrato.
+- **Falta:** a aba no celular. A [proposta de SharePoint, alertas e biblioteca de modelos](PLANO_SHAREPOINT_ALERTAS_MODELOS.md) segue para uma etapa futura.
 
 ## PDF para Excel: texto ilegível e formulários (07/12/2026)
 

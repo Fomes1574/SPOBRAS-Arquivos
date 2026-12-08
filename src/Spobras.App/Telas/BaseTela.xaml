@@ -56,6 +56,8 @@
                                      IsChecked="{Binding BaseAtual, Converter={StaticResource EnumIgual}, ConverterParameter=EmLicitacao}" />
                         <RadioButton Content="A licitar" GroupName="BaseDeObras" ToolTip="Aba “A Licitar” da planilha mestra"
                                      IsChecked="{Binding BaseAtual, Converter={StaticResource EnumIgual}, ConverterParameter=ALicitar}" />
+                        <RadioButton Content="Medições" GroupName="BaseDeObras" ToolTip="Relatório de medições de uma contratada, com PDF e Excel"
+                                     IsChecked="{Binding VendoMedicoes}" />
                     </StackPanel>
                 </StackPanel>
                 <TextBlock Text="{Binding EstadoDaBase}" Style="{StaticResource Texto2}" Margin="0,4,0,0" />
@@ -74,7 +76,11 @@
 
         <!-- Obras em licitacao ou a licitar: painel proprio, com a base escolhida no seletor -->
         <t:PrevistasPainel Grid.Row="1" Grid.RowSpan="3" DataContext="{Binding Prevista}"
-                           Visibility="{Binding DataContext.EmAndamento, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource VisivelSeNao}}" />
+                           Visibility="{Binding DataContext.VendoPrevista, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Visivel}}" />
+
+        <!-- Relatorio de medicoes de uma contratada -->
+        <t:MedicoesPainel Grid.Row="1" Grid.RowSpan="3" DataContext="{Binding Medicoes}"
+                          Visibility="{Binding DataContext.VendoMedicoes, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Visivel}}" />
 
         <!-- Obras em andamento (contratadas) -->
         <Grid Grid.Row="1" Grid.RowSpan="3" Visibility="{Binding EmAndamento, Converter={StaticResource Visivel}}">

@@ -1,0 +1,78 @@
+using Spobras.App.ViewModels;
+using Spobras.Core.Base;
+using Spobras.Dados.Configuracao;
+using UglyToad.PdfPig;
+
+namespace Spobras.App.Tests;
+
+/// <summary>Aba Medicoes da Base: contratada, filtros, previa e exportacao em PDF e Excel.</summary>
+public class MedicoesVmTests : ComApp
+{
+    private ApoioConsultas Apoio => new(Dialogos, new PerfilRepositorio(Banco), Operacoes, Preferencias, Relogio);
+
+    private async Task<BaseVm> Abrir()
+    {
+        await Fontes.DefinirAsync(Spobras.Core.Base.Fontes.Mestra, GravarMestra());
+        return new BaseVm(Base, Fontes, new Servicos.InterfaceDireta(), _ => { }, apoio: Apoio);
+    }
+
+    [Fact]
+    public async Task Aba_medicoes_troca_com_as_bases_e_monta_o_relatorio_da_contratada()
+    {
+        var tela = await Abrir();
+        tela.VendoMedicoes = true;
+        Assert.False(tela.EmAndamento);
+        Assert.Null(tela.Prevista);
+        var m = tela.Medicoes;
+        Assert.NotEmpty(m.Contratadas);
+        Assert.False(m.TemRelatorio);
+        Assert.Equal("Escolha a contratada para ver o relatório.", m.Aviso);
+
+        m.Contratada = m.Contratadas[0];
+        Assert.True(m.TemRelatorio);
+        Assert.Equal($"Relatório de medições — {m.Contratada}", m.Titulo);
+        Assert.Equal(6, m.Indicadores.Count);
+        Assert.NotEmpty(m.Situacao);
+        Assert.Contains(m.Historico, l => l.Total);
+        Assert.DoesNotContain(m.Historico, l => l.Status == "PAGAMENTO EFETUADO");
+
+        m.Recorte = RecorteMedicoes.EmTramite;
+        Assert.All(m.Historico.Where(l => !l.Total), l => Assert.False(l.Paga));
+
+        m.MostrarRecorteCommand.Execute("Pagas");
+        Assert.Equal(RecorteMedicoes.Pagas, m.Recorte);
+        Assert.All(m.Historico.Where(l => !l.Total), l => Assert.True(l.Paga));
+
+        m.LimparFiltrosCommand.Execute(null);
+        Assert.Equal(RecorteMedicoes.Todas, m.Recorte);
+
+        tela.MostrarBaseCommand.Execute("andamento");
+        Assert.False(tela.VendoMedicoes);
+        Assert.True(tela.EmAndamento);
+    }
+
+    [Fact]
+    public async Task Gera_pdf_e_excel_na_pasta_da_base()
+    {
+        var tela = await Abrir();
+        tela.VendoMedicoes = true;
+        var m = tela.Medicoes;
+        m.Contratada = m.Contratadas[0];
+        m.Escola = [m.Escolas[0]];
+
+        await m.ExportarPdfCommand.ExecuteAsync(null);
+        Assert.False(m.ResultadoComFalha, m.Resultado);
+        Assert.True(m.PodeAbrirExportacao);
+        string pasta = Preferencias.DestinoDe(BaseVm.Modulo);
+        string pdf = Assert.Single(Directory.GetFiles(pasta, "Relatório de medições - *.pdf"));
+        Assert.Contains(m.Escolas[0], Path.GetFileName(pdf));
+        using (var doc = PdfDocument.Open(pdf))
+        {
+            Assert.True(doc.GetPage(1).Width > doc.GetPage(1).Height);
+        }
+
+        await m.ExportarExcelCommand.ExecuteAsync(null);
+        Assert.False(m.ResultadoComFalha, m.Resultado);
+        Assert.Single(Directory.GetFiles(pasta, "Relatório de medições - *.xlsx"));
+    }
+}

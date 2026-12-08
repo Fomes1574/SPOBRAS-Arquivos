@@ -236,11 +236,13 @@ public sealed partial class BaseVm : TelaVm
         _valorFiltrado = CamposDeValor.First(c => c.Campo == CampoValor.SaldoAPagar);
         Licitacao = new PrevistasVm(@base, BaseDeObras.EmLicitacao, apoio) { Logo = () => Logo?.Invoke(), AoAbrirOutra = IrPara };
         ALicitar = new PrevistasVm(@base, BaseDeObras.ALicitar, apoio) { Logo = () => Logo?.Invoke(), AoAbrirOutra = IrPara };
+        Medicoes = new MedicoesVm(@base, () => _fontes.Fontes().FirstOrDefault(f => f.Id == Fontes.Mestra), apoio) { Logo = () => Logo?.Invoke() };
         fontes.Mudou += () => _interface.Executar(() =>
         {
             Buscar(); // a fonte foi relida: reaplica os filtros ativos
             Licitacao.Carregar();
             ALicitar.Carregar();
+            if (_medicoesCarregadas) Medicoes.Carregar();
         });
         RecarregarConsultas();
         Buscar();
@@ -258,8 +260,31 @@ public sealed partial class BaseVm : TelaVm
     [ObservableProperty]
     private BaseDeObras _baseAtual = BaseDeObras.EmAndamento;
 
-    public bool EmAndamento => BaseAtual == BaseDeObras.EmAndamento;
-    public PrevistasVm? Prevista => BaseAtual switch
+    /// <summary>Relatorio de medicoes (aba Medicoes): uma contratada por vez, com PDF e Excel.</summary>
+    public MedicoesVm Medicoes { get; }
+
+    private bool _medicoesCarregadas;
+
+    /// <summary>Aba Medicoes aberta (no lugar das tres bases).</summary>
+    [ObservableProperty]
+    private bool _vendoMedicoes;
+
+    partial void OnVendoMedicoesChanged(bool value)
+    {
+        if (value && !_medicoesCarregadas)
+        {
+            _medicoesCarregadas = true;
+            Medicoes.Carregar();
+        }
+
+        OnPropertyChanged(nameof(EmAndamento));
+        OnPropertyChanged(nameof(Prevista));
+        OnPropertyChanged(nameof(VendoPrevista));
+    }
+
+    public bool EmAndamento => BaseAtual == BaseDeObras.EmAndamento && !VendoMedicoes;
+    public bool VendoPrevista => Prevista is not null;
+    public PrevistasVm? Prevista => VendoMedicoes ? null : BaseAtual switch
     {
         BaseDeObras.EmLicitacao => Licitacao,
         BaseDeObras.ALicitar => ALicitar,
@@ -268,17 +293,25 @@ public sealed partial class BaseVm : TelaVm
 
     partial void OnBaseAtualChanged(BaseDeObras value)
     {
+        VendoMedicoes = false;
         OnPropertyChanged(nameof(EmAndamento));
         OnPropertyChanged(nameof(Prevista));
+        OnPropertyChanged(nameof(VendoPrevista));
     }
 
     [RelayCommand]
-    private void MostrarBase(string? id) => BaseAtual = BasesDeObras.DoId(id);
+    private void MostrarBase(string? id)
+    {
+        BaseAtual = BasesDeObras.DoId(id);
+        VendoMedicoes = false;
+    }
 
     /// <summary>Atalho "também está em": abre a mesma escola na outra base, sem juntar os dados.</summary>
     public void IrPara(OutraBase outra)
     {
         BaseAtual = outra.Base;
+        VendoMedicoes = false;
+        OnPropertyChanged(nameof(BaseAtual));
         if (Prevista is { } prevista)
         {
             prevista.Mostrar(outra.Id);

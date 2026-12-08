@@ -148,3 +148,8 @@ Vou registrar o plano de SharePoint, alertas e modelos e detalhar a prioridade d
 
 ### 2026-12-08 · Claude · claude/nifty-rubin-qdzzjg
 - **Fiz:** ajustes do usuário no protótipo de medições: saldo calculado (contratado c/ aditamento − medido), "Valor da medição", tudo centralizado, sem avisos nem textos explicativos, Total por tabela e "Resumo por contrato" no lugar dos subtotais, prazo "Vencido há N dias". Novos `MedicoesPdfContrato.dc.html` e `MedicoesPdfEscola.dc.html` (PDF A4 paisagem). `PLANO_MEDICOES.md` atualizado. Nenhum código do app mudou.
+
+### 2026-12-08 · Claude · claude/nifty-rubin-qdzzjg
+- **Fiz:** implementei o relatório de medições aprovado pelo usuário: aba **Medições** na tela Base (PC), `RelatorioMedicoes` (Core), `BaseRepositorio.DadosDeMedicoes`, `GeradorMedicoesPdf` (A4 paisagem) e `ExportacaoMedicoes` (Excel com fórmulas). A medição agora guarda a coluna opcional `portaria` (`MedicaoLida.Portaria`; a coluna `portaria` da tabela Medicao já existia no banco). `ARQUITETURA.md` 13.8; o plano ficou só com o estudo do PDF da contratada.
+- **Testei:** suítes do Linux com estresse; `MedicoesVmTests` e a foto da tela rodam no CI do Windows.
+- **Cuidado:** a mestra sintética (`BaseSintetica.ColunasMedicoes`) ganhou a coluna `portaria`. Falta a aba no celular.

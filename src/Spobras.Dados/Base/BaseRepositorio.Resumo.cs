@@ -36,4 +36,27 @@ public sealed partial class BaseRepositorio
 
     public EscolaResumo ResumoDaEscola(ObraLida obra) => new(obra with { Contrato = obra.Contrato.Trim() },
         MedicoesEmTramite.DaObra(obra, Medicoes(obra.Contrato.Trim())));
+
+    /// <summary>Contratadas das obras em andamento (sem as ocultas), para o relatorio de medicoes.</summary>
+    public IReadOnlyList<string> Contratadas(IReadOnlyList<string>? ocultos = null) =>
+        RelatorioMedicoes.Contratadas(Buscar(new FiltroObras { OcultarStatusContrato = ocultos ?? [] }, int.MaxValue).Obras);
+
+    /// <summary>Obras de uma contratada e as medicoes dos contratos dessas obras (o relatorio de medicoes e montado em cima delas).</summary>
+    public (IReadOnlyList<ObraLida> Obras, IReadOnlyList<MedicaoLida> Medicoes) DadosDeMedicoes(string contratada, IReadOnlyList<string>? ocultos = null)
+    {
+        if (string.IsNullOrWhiteSpace(contratada))
+        {
+            return ([], []);
+        }
+
+        var obras = Buscar(new FiltroObras { Empresa = [contratada], OcultarStatusContrato = ocultos ?? [] }, int.MaxValue).Obras;
+        return (obras, [.. Medicoes(obras.Select(o => o.Contrato.Trim())).Values.SelectMany(m => m)]);
+    }
+
+    /// <summary>Relatorio de medicoes de uma contratada, com os filtros.</summary>
+    public RelatorioMedicoes RelatorioDeMedicoes(FiltroMedicoes filtro, DateOnly hoje, IReadOnlyList<string>? ocultos = null)
+    {
+        var (obras, medicoes) = DadosDeMedicoes(filtro.Contratada, ocultos);
+        return RelatorioMedicoes.Montar(obras, medicoes, filtro, hoje);
+    }
 }

@@ -403,6 +403,12 @@ public class TelasDeVerdadeTests
             baseDados.BaseAtual = Spobras.Core.Base.BaseDeObras.ALicitar;
             baseDados.ALicitar.Selecionada = baseDados.ALicitar.Obras.First();
             Fotografar(janela, saida, "39b-base-a-licitar");
+            // Medicoes: relatorio da contratada (previa com as tabelas do PDF)
+            baseDados.VendoMedicoes = true;
+            Assert.NotEmpty(baseDados.Medicoes.Contratadas);
+            baseDados.Medicoes.Contratada = baseDados.Medicoes.Contratadas[0];
+            Assert.True(baseDados.Medicoes.TemRelatorio);
+            Fotografar(janela, saida, "39c-base-medicoes");
             // Cronograma: "Adicionar contrato" com resultados visiveis (contratos e grupos em licitacao) e o grupo incluido
             principal.Navegar(CronogramaVm.Modulo);
             var cronoBusca = (CronogramaVm)principal.PaginaAtual!;
