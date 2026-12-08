@@ -19,6 +19,7 @@ O modelo em Excel (resumo de uma contratada) foi comparado com este plano fora d
 - **Saldo da Situação contratual:** usar `SALDO A MEDIR` da Base e **avisar na prévia** quando ele não bater com `VALOR CONTRATADO COM ADITAMENTO − VALOR MEDIDO`.
 - **Colunas do modelo que continuam no histórico:** **Lote** (muda por contrato, então fica na tabela e não só no cabeçalho) e **Período em duas colunas** (início e fim), além das colunas do plano. Tipologia e valor protocolado ficam de fora.
 - **Subtotal em trâmite:** **valor considerado + reajuste**, o mesmo da coluna da medição.
+- **Status pago:** a fonte usa só `PAGAMENTO EFETUADO`. No relatório (tela, PDF e Excel) ele aparece como **Pago**, para economizar largura de coluna. Os outros status saem como vêm da fonte.
 
 Ajustes que o modelo mostrou (propostas, conferir na implementação):
 
@@ -58,7 +59,7 @@ O rótulo **Valor da medição c/ reajuste** é a proposta para o campo de valor
 | --- | --- |
 | Histórico | `preCadastro_VW_RELATORIO_MEDICOES`. O período, o protocolo e o pagamento têm campos distintos. Buscar `VALOR CONSIDERADO`, `VALOR REJUSTE` e `VALOR PAGO` na própria medição. |
 | Portaria | A fonte de medições contém `portaria`, ainda ausente de `MedicaoLida`. Priorizar a portaria da medição e recorrer à da obra apenas quando o vínculo por escola e contrato for inequívoco. Sinalizar divergência para conferência. |
-| Pagas | A Base usa `PAGAMENTO EFETUADO`. Confirmar se `PAGO` também consta da fonte oficial. Sinalizar divergências entre status, data e valor na prévia. |
+| Pagas | A fonte usa só `PAGAMENTO EFETUADO` (confirmado em 08/12/2026); no relatório aparece como **Pago**. Sinalizar divergências entre status, data e valor na prévia. |
 | Em trâmite | A regra vigente da Base inclui medições sem pagamento em contratos em andamento, inclusive sem protocolo, e aplica as exclusões já configuradas. Para este relatório, falta decidir se análise e devolução fiscal sem protocolo devem entrar ou se o recorte começa no protocolo. |
 | Valores da situação contratual | Usar `VALOR EMPREENDIMENTO`, `VALOR ADITADO`, `VALOR CONTRATADO COM ADITAMENTO`, `VALOR MEDIDO` e `SALDO A MEDIR` da tabela de obras da Base. OS, término e status vêm do mesmo vínculo. |
 

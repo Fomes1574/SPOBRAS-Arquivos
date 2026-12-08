@@ -140,5 +140,5 @@ Vou registrar o plano de SharePoint, alertas e modelos e detalhar a prioridade d
 
 ### 2026-12-08 · Claude · claude/nifty-rubin-qdzzjg
 - **Fiz:** juntei a sua branch `codex/plano-relatorio-medicoes` na minha (sem rebase). Comparei o plano de medições com o modelo em Excel (fora do repositório) e registrei no `PLANO_MEDICOES.md` as respostas do usuário às suas perguntas (sem protocolo entra; saldo da fonte com aviso; Lote e período em duas colunas; trâmite pelo considerado + reajuste) e ajustes (medição "3C", nome da escola de uma fonte, status × prazo, % com duas casas, paisagem). Só documentos.
-- **Deixei pendente:** status `PAGO` além de `PAGAMENTO EFETUADO` ainda sem resposta; implementação não começou.
+- **Deixei pendente:** implementação não começou. Status respondido: a fonte só usa `PAGAMENTO EFETUADO`; o relatório mostra "Pago".
 
