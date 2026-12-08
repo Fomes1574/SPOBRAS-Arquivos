@@ -14,9 +14,9 @@
 body{margin:0;background:#F3F3F1}
 a{color:#1F5FA8}a:hover{color:#174a83}
 table{border-collapse:collapse;width:100%;font-size:13px}
-th{background:#1F4E78;color:#fff;font-weight:600;text-align:left;padding:8px 8px;white-space:nowrap}
-td{padding:7px 8px;border-bottom:1px solid #E4E4E0;white-space:nowrap;color:#231F20}
-td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+th{background:#1F4E78;color:#fff;font-weight:600;text-align:center;padding:8px 8px;white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid #E4E4E0;white-space:nowrap;color:#231F20;text-align:center}
+td.n,th.n{font-variant-numeric:tabular-nums}
 select,input{font:inherit;font-size:15px}
 </style>
 </helmet>
@@ -36,7 +36,7 @@ select,input{font:inherit;font-size:15px}
     <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
       <div>
         <h1 style="margin: 0; font-size: 28px; line-height: 1.15">Relatório de medições — {{empresa}}</h1>
-        <p style="margin: 6px 0 0; color: #5A5A5F">Base lida em 08/12/2026 às 07:40 · prazos contados até 08/12/2026 · dados fictícios</p>
+        <p style="margin: 6px 0 0; color: #5A5A5F">Base lida em 08/12/2026 às 07:40</p>
       </div>
       <div role="group" aria-label="Situação das medições" style="display: flex; background: #fff; border: 1px solid #D6D6D2; border-radius: 10px; padding: 4px; gap: 4px">
         <button type="button" onClick="{{verTodas}}" style="{{estiloTodas}}">Todas</button>
@@ -69,7 +69,7 @@ select,input{font:inherit;font-size:15px}
         <div style="font-size: 13px; color: #5A5A5F">{{qtdPagas}}</div>
       </div>
       <div style="background: #fff; border: 1px solid #D6D6D2; border-radius: 10px; padding: 16px">
-        <div style="font-size: 13px; color: #5A5A5F">Em trâmite (considerado + reajuste)</div>
+        <div style="font-size: 13px; color: #5A5A5F">Em trâmite</div>
         <div style="font-size: 26px; font-weight: 700; margin-top: 4px; color: #8A4300; font-variant-numeric: tabular-nums">{{totalTramite}}</div>
         <div style="font-size: 13px; color: #5A5A5F">{{qtdTramite}}</div>
       </div>
@@ -81,44 +81,49 @@ select,input{font:inherit;font-size:15px}
         <div style="font-size: 13px; line-height: 1.5">
           <div><span style="display: inline-block; width: 10px; height: 10px; background: #1F4E78; border-radius: 2px"></span> Medido {{pctMedido}}</div>
           <div><span style="display: inline-block; width: 10px; height: 10px; background: #D9EAF7; border: 1px solid #9DB8D0; border-radius: 2px"></span> A medir {{pctAMedir}}</div>
-          <div style="color: #5A5A5F">{{recortePizza}}</div>
         </div>
       </div>
     </section>
 
-    <section aria-label="Avisos" style="background: #FFF4E5; border: 1px solid #F0C27B; border-radius: 10px; padding: 12px 16px; color: #5C2D00; font-size: 14px; line-height: 1.5">
-      <strong>Conferir antes de gerar (2)</strong>
-      <ul style="margin: 6px 0 0; padding-left: 20px">
-        <li>EMEI Beta · 010/EX/2024: o saldo a medir da Base (R$ 850.000,00) não bate com contratado c/ aditamento − medido (R$ 853.500,00). O relatório usa o da Base.</li>
-        <li>CEI Gama · 027/EX/2024: status do contrato "VENCIDO", mas o término é 31/03/2027 (vence em 113 dias).</li>
-      </ul>
-    </section>
 
     <section aria-label="Histórico de medições" style="background: #fff; border: 1px solid #D6D6D2; border-radius: 10px; padding: 16px">
-      <h2 style="margin: 0 0 4px; font-size: 18px">Histórico de medições</h2>
-      <p style="margin: 0 0 12px; color: #5A5A5F; font-size: 13px">Ordem: portaria, contrato e número da medição (3 antes de 3C, 3C antes de 4). {{qtdLinhas}}</p>
+      <h2 style="margin: 0 0 12px; font-size: 18px">Histórico de medições</h2>
       <div style="overflow-x: auto">
         <table>
-          <thead><tr><th>Portaria</th><th>Contrato</th><th>Lote</th><th>Escola</th><th>Nº med.</th><th>Início</th><th>Fim</th><th>Protocolo</th><th class="n">Valor da medição c/ reajuste</th><th class="n">Valor pago</th><th>Status</th><th>Pagamento</th></tr></thead>
+          <thead><tr><th>Portaria</th><th>Contrato</th><th>Lote</th><th>Escola</th><th>Nº med.</th><th>Início</th><th>Fim</th><th>Protocolo</th><th class="n">Valor da medição</th><th class="n">Valor pago</th><th>Status</th><th>Pagamento</th></tr></thead>
           <tbody>
             <sc-for list="{{linhas}}" as="l" hint-placeholder-count="8">
               <tr style="{{l.fundo}}"><td>{{l.portaria}}</td><td>{{l.contrato}}</td><td>{{l.lote}}</td><td>{{l.escola}}</td><td>{{l.med}}</td><td>{{l.ini}}</td><td>{{l.fim}}</td><td style="{{l.estiloProt}}">{{l.prot}}</td><td class="n">{{l.valor}}</td><td class="n">{{l.pago}}</td><td><span style="{{l.chip}}">{{l.status}}</span></td><td>{{l.dataPag}}</td></tr>
             </sc-for>
-            <tr style="background: #EAF2F8; font-weight: 700"><td colspan="8">Total do recorte</td><td class="n">{{totalValor}}</td><td class="n">{{totalPago}}</td><td colspan="2"></td></tr>
+            <tr style="background: #D9EAF7; font-weight: 700; border-top: 2px solid #1F4E78"><td colspan="8">Total</td><td class="n">{{totalValor}}</td><td class="n">{{totalPago}}</td><td colspan="2"></td></tr>
           </tbody>
         </table>
       </div>
     </section>
 
     <section aria-label="Situação contratual" style="background: #fff; border: 1px solid #D6D6D2; border-radius: 10px; padding: 16px">
-      <h2 style="margin: 0 0 4px; font-size: 18px">Situação contratual</h2>
-      <p style="margin: 0 0 12px; color: #5A5A5F; font-size: 13px">Uma linha por escola e contrato. Medido e saldo vêm da Base; % aditado = aditivo ÷ valor original.</p>
+      <h2 style="margin: 0 0 12px; font-size: 18px">Situação contratual</h2>
       <div style="overflow-x: auto">
         <table>
-          <thead><tr><th>Escola</th><th>Portaria</th><th>Contrato</th><th class="n">Valor original</th><th class="n">Aditivo</th><th class="n">% aditado</th><th class="n">Contratado c/ aditamento</th><th class="n">Medido acumulado</th><th class="n">Saldo a medir</th><th>Data da OS</th><th>Término</th><th>Status do contrato</th><th>Prazo</th></tr></thead>
+          <thead><tr><th>Escola</th><th>Portaria</th><th>Contrato</th><th class="n">Valor original</th><th class="n">Aditivo</th><th class="n">% aditado</th><th class="n">Contratado c/ aditamento</th><th class="n">Medido acumulado</th><th class="n">Saldo a medir</th><th>Data da OS</th><th>Término</th><th>Status do contrato</th><th>Prazo restante</th></tr></thead>
           <tbody>
             <sc-for list="{{obras}}" as="o" hint-placeholder-count="5">
-              <tr style="{{o.fundo}}"><td>{{o.escola}}</td><td>{{o.portaria}}</td><td>{{o.contrato}}</td><td class="n">{{o.original}}</td><td class="n">{{o.aditivo}}</td><td class="n">{{o.pct}}</td><td class="n">{{o.total}}</td><td class="n">{{o.medido}}</td><td class="n" style="{{o.estiloSaldo}}">{{o.saldo}}</td><td>{{o.os}}</td><td>{{o.termino}}</td><td style="{{o.estiloStatus}}">{{o.status}}</td><td>{{o.prazo}}</td></tr>
+              <tr><td>{{o.escola}}</td><td>{{o.portaria}}</td><td>{{o.contrato}}</td><td class="n">{{o.original}}</td><td class="n">{{o.aditivo}}</td><td class="n">{{o.pct}}</td><td class="n">{{o.total}}</td><td class="n">{{o.medido}}</td><td class="n">{{o.saldo}}</td><td>{{o.os}}</td><td>{{o.termino}}</td><td>{{o.status}}</td><td style="{{o.estiloPrazo}}">{{o.prazo}}</td></tr>
+            </sc-for>
+            <tr style="background: #D9EAF7; font-weight: 700; border-top: 2px solid #1F4E78"><td colspan="3">Total</td><td class="n">{{geral.original}}</td><td class="n">{{geral.aditivo}}</td><td class="n">{{geral.pct}}</td><td class="n">{{geral.total}}</td><td class="n">{{geral.medido}}</td><td class="n">{{geral.saldo}}</td><td colspan="4"></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-label="Resumo por contrato" style="background: #fff; border: 1px solid #D6D6D2; border-radius: 10px; padding: 16px">
+      <h2 style="margin: 0 0 12px; font-size: 18px">Resumo por contrato</h2>
+      <div style="overflow-x: auto">
+        <table>
+          <thead><tr><th>Contrato</th><th>Portaria</th><th>Lote</th><th>Escolas</th><th class="n">Contratado c/ aditamento</th><th class="n">Medido acumulado</th><th class="n">Saldo a medir</th><th class="n">% medido</th><th class="n">Total pago</th><th class="n">Em trâmite</th></tr></thead>
+          <tbody>
+            <sc-for list="{{resumo}}" as="r" hint-placeholder-count="2">
+              <tr><td>{{r.contrato}}</td><td>{{r.portaria}}</td><td>{{r.lote}}</td><td>{{r.escolas}}</td><td class="n">{{r.total}}</td><td class="n">{{r.medido}}</td><td class="n">{{r.saldo}}</td><td class="n">{{r.pctMedido}}</td><td class="n">{{r.pago}}</td><td class="n">{{r.tramite}}</td></tr>
             </sc-for>
           </tbody>
         </table>
@@ -173,28 +178,31 @@ class Component extends DCLogic {
     const visiveis = M.filter((m) => (!escola || m[3] === escola) && (ver === 'todas' || (ver === 'pagas' ? pago(m) : !pago(m))));
     const somaPago = visiveis.reduce((s, m) => s + (m[10] || 0), 0);
     const tramite = visiveis.filter((m) => !pago(m));
+    const hoje = new Date(2026, 11, 8);
+    const dias = (d) => { const [dd, mm, aa] = d.split('/').map(Number); return Math.round((new Date(aa, mm - 1, dd) - hoje) / 86400000); };
     const O = [
-      ['EMEF Alfa', '3', '010/EX/2024', 1250000, -65.6, 625300, 624634.4, '10/02/2025', '31/01/2027', 'EM ANDAMENTO', 54],
-      ['EMEI Beta', '3', '010/EX/2024', 980000, 49000, 175500, 850000, '10/02/2025', '31/01/2027', 'EM ANDAMENTO', 54],
-      ['CEI Gama', '4', '027/EX/2024', 760000, -0.68, 152000, 607999.32, '03/01/2025', '31/03/2027', 'VENCIDO', 113],
+      ['EMEF Alfa', '3', '010/EX/2024', '12', 1250000, -65.6, 625300, '10/02/2025', '31/01/2027', 'EM ANDAMENTO'],
+      ['EMEI Beta', '3', '010/EX/2024', '12', 980000, 49000, 175500, '10/02/2025', '31/01/2027', 'EM ANDAMENTO'],
+      ['CEI Gama', '4', '027/EX/2024', '15', 760000, -0.68, 152000, '03/01/2025', '31/10/2026', 'VENCIDO'],
     ].filter((o) => !escola || o[0] === escola);
     const pct = (a, b) => b ? (a / b * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%' : '—';
-    const prazo = (d) => d > 1 ? `Vence em ${d} dias` : d === 1 ? 'Vence amanhã' : d === 0 ? 'Vence hoje' : `Vencido há ${-d} dias`;
-    const obras = [];
-    let soma = null;
-    const fecha = (rot, g, forte) => obras.push({ escola: rot, portaria: '', contrato: '', original: brl(g.o), aditivo: brl(g.a), pct: pct(g.a, g.o), total: brl(g.o + g.a), medido: brl(g.m), saldo: brl(g.s), os: '', termino: '', status: '', prazo: '', estiloSaldo: '', estiloStatus: '', fundo: forte ? 'background: #D9EAF7; font-weight: 700' : 'background: #EAF2F8; font-weight: 600' });
-    const geral = { o: 0, a: 0, m: 0, s: 0 };
-    O.forEach((o, i) => {
-      if (!soma || soma.c !== o[2]) { if (soma) fecha(`Subtotal ${soma.c}`, soma); soma = { c: o[2], o: 0, a: 0, m: 0, s: 0 }; }
-      for (const g of [soma, geral]) { g.o += o[3]; g.a += o[4]; g.m += o[5]; g.s += o[6]; }
-      const diverge = Math.abs(o[3] + o[4] - o[5] - o[6]) > 0.005;
-      const discorda = o[9] === 'VENCIDO' && o[10] >= 0;
-      obras.push({ escola: o[0], portaria: o[1], contrato: o[2], original: brl(o[3]), aditivo: brl(o[4]), pct: pct(o[4], o[3]), total: brl(o[3] + o[4]),
-        medido: brl(o[5]), saldo: brl(o[6]) + (diverge ? ' ⚠' : ''), os: o[7], termino: o[8], status: o[9], prazo: prazo(o[10]),
-        estiloSaldo: diverge ? 'background: #FFF0DD; color: #8A4300' : '', estiloStatus: discorda ? 'background: #FFF0DD; color: #8A4300; font-weight: 600' : '', fundo: '' });
-      if (i === O.length - 1) fecha(`Subtotal ${soma.c}`, soma);
+    const prazo = (d) => d > 1 ? `${d} dias` : d === 1 ? '1 dia' : d === 0 ? 'Vence hoje' : `Vencido há ${-d} ${d === -1 ? 'dia' : 'dias'}`;
+    const geral = { o: 0, a: 0, m: 0 };
+    const obras = O.map((o) => {
+      geral.o += o[4]; geral.a += o[5]; geral.m += o[6];
+      const d = dias(o[8]);
+      return { escola: o[0], portaria: o[1], contrato: o[2], original: brl(o[4]), aditivo: brl(o[5]), pct: pct(o[5], o[4]), total: brl(o[4] + o[5]),
+        medido: brl(o[6]), saldo: brl(o[4] + o[5] - o[6]), os: o[7], termino: o[8], status: d < 0 ? 'VENCIDO' : o[9], prazo: prazo(d),
+        estiloPrazo: d < 0 ? 'color: #A1121F; font-weight: 600' : '' };
     });
-    if (O.length) fecha('Total da contratada', geral, true);
+    const geralFmt = { original: brl(geral.o), aditivo: brl(geral.a), pct: pct(geral.a, geral.o), total: brl(geral.o + geral.a), medido: brl(geral.m), saldo: brl(geral.o + geral.a - geral.m) };
+    const resumo = [...new Set(O.map((o) => o[2]))].map((c) => {
+      const os = O.filter((o) => o[2] === c), ms = M.filter((m) => m[1] === c && (!escola || m[3] === escola));
+      const t = os.reduce((s, o) => s + o[4] + o[5], 0), med = os.reduce((s, o) => s + o[6], 0);
+      return { contrato: c, portaria: os[0][1], lote: os[0][3], escolas: os.length, total: brl(t), medido: brl(med), saldo: brl(t - med), pctMedido: pct(med, t),
+        pago: brl(ms.reduce((s, m) => s + (m[10] || 0), 0)), tramite: brl(ms.filter((m) => !pago(m)).reduce((s, m) => s + m[8] + m[9], 0)) };
+    });
+    geral.s = geral.o + geral.a - geral.m;
     const base = geral.m + geral.s;
     const pm = base ? geral.m / base * 100 : 0;
     const botao = (ativo) => `height: 36px; padding: 0 14px; border-radius: 7px; border: 0; font: inherit; font-weight: 600; ${ativo ? 'background: #231F20; color: #fff' : 'background: transparent; color: #231F20'}`;
@@ -204,14 +212,13 @@ class Component extends DCLogic {
       verTodas: () => this.setState({ ver: 'todas' }), verPagas: () => this.setState({ ver: 'pagas' }), verTramite: () => this.setState({ ver: 'tramite' }),
       estiloTodas: botao(ver === 'todas'), estiloPagas: botao(ver === 'pagas'), estiloTramite: botao(ver === 'tramite'),
       escolher: (e) => this.setState({ escola: e.target.value }),
-      linhas, obras,
+      linhas, obras, resumo, geral: geralFmt,
       qtdLinhas: plural(linhas.length, 'medição', 'medições') + ' no recorte.',
       totalPago: brl(somaPago), qtdPagas: plural(visiveis.filter(pago).length, 'medição paga', 'medições pagas'),
       totalTramite: brl(tramite.reduce((s, m) => s + m[8] + m[9], 0)), qtdTramite: plural(tramite.length, 'medição', 'medições') + (tramite.some((m) => !m[7]) ? ` (${tramite.filter((m) => !m[7]).length} sem protocolo)` : ''),
       totalValor: brl(visiveis.reduce((s, m) => s + m[8] + m[9], 0)),
       pizza: `${pm.toFixed(2)} ${(100 - pm).toFixed(2)}`,
       pctMedido: pct(geral.m, base), pctAMedir: pct(geral.s, base),
-      recortePizza: escola ? escola : 'Todos os contratos do recorte',
     };
   }
 }

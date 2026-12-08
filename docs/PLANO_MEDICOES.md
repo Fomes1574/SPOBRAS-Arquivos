@@ -16,7 +16,7 @@ A aba **Medições** vai reunir o histórico da contratada para consulta do fisc
 O modelo em Excel (resumo de uma contratada) foi comparado com este plano fora do repositório. Respostas do usuário:
 
 - **Sem protocolo:** medições em análise ou devolução fiscal ainda sem data de protocolo **entram**, seguindo a regra da Base para "em trâmite", com a situação visível na linha.
-- **Saldo da Situação contratual:** usar `SALDO A MEDIR` da Base e **avisar na prévia** quando ele não bater com `VALOR CONTRATADO COM ADITAMENTO − VALOR MEDIDO`.
+- **Saldo a medir:** calculado, `VALOR CONTRATADO COM ADITAMENTO − VALOR MEDIDO` (decisão revista pelo usuário em 08/12/2026; não usa o `SALDO A MEDIR` da fonte nem mostra aviso).
 - **Colunas do modelo que continuam no histórico:** **Lote** (muda por contrato, então fica na tabela e não só no cabeçalho) e **Período em duas colunas** (início e fim), além das colunas do plano. Tipologia e valor protocolado ficam de fora.
 - **Subtotal em trâmite:** **valor considerado + reajuste**, o mesmo da coluna da medição.
 - **Status pago:** a fonte usa só `PAGAMENTO EFETUADO`. No relatório (tela, PDF e Excel) ele aparece como **Pago**, para economizar largura de coluna. Os outros status saem como vêm da fonte.
@@ -25,14 +25,23 @@ Ajustes que o modelo mostrou (propostas, conferir na implementação):
 
 - **Medição com letra** (complementar, ex.: "0003C"): fica logo depois da de mesmo número (3 → 3C → 4). No modelo atual a 4 aparece antes da 3C.
 - **Nome da escola de uma fonte só** (a obra na Base): no modelo, a mesma escola aparece com grafias diferentes nas duas tabelas.
-- **Status do contrato e prazo calculado discordando** (ex.: "VENCIDO" com término no futuro): mostrar os dois e destacar a diferença.
+- **Prazo:** sem avisos. Término passado = **Vencido há N dias** (em vermelho); senão, **N dias**.
 - **% aditado com duas casas:** aditivos de centavos (negativos, por arredondamento) não podem virar "0%".
 - **Impressão:** paisagem, ajustada à largura (a Situação contratual tem 13 colunas).
 - **Excel:** totais com fórmula `SOMA` sobre as linhas, como no modelo, para conferência.
 
 ### Protótipo (08/12/2026)
 
-O usuário concordou com tudo o que está acima. Protótipo com dados fictícios em `docs/interface/Medicoes.dc.html` (tela, com Todas/Pagas/Em trâmite e filtro de escola funcionando, avisos de conferência, pizza Medido × A medir) e `docs/interface/MedicoesExcel.dc.html` (planilha em paisagem, com fórmulas de soma, subtotais por contrato e células de conferência em laranja).
+O usuário concordou com tudo o que está acima. Protótipo com dados fictícios em `docs/interface/`: `Medicoes.dc.html` (tela), `MedicoesExcel.dc.html` (planilha), `MedicoesPdfContrato.dc.html` e `MedicoesPdfEscola.dc.html` (PDF A4 paisagem para fiscais e gestores).
+
+Ajustes pedidos pelo usuário sobre o protótipo (valem para tela, Excel e PDF):
+
+- Saldo a medir = contratado c/ aditamento − medido acumulado.
+- Coluna de valor com o nome curto **Valor da medição**.
+- Todas as células e cabeçalhos **centralizados**.
+- **Sem textos explicativos ou de aviso** (nada de "Todos os contratos do recorte", legendas ou células de conferência).
+- **Sem subtotais no meio das linhas:** cada tabela fecha com uma linha **Total**; os números por contrato vão numa tabela separada, **Resumo por contrato** (Contrato, Portaria, Lote, Escolas, Contratado c/ aditamento, Medido acumulado, Saldo a medir, % medido, Total pago, Em trâmite).
+- **PDF** por contrato ou por escola, uma página A4 paisagem quando couber: cabeçalho (logo, título, recorte, posição da Base, contratada), Identificação, Execução financeira (6 números), Situação (por escola, com Total quando houver mais de uma), Histórico com Total, rodapé com recorte, data de geração e "Página X de Y".
 
 ### Tela e layout propostos
 
@@ -40,20 +49,20 @@ Selecionar a contratada e permitir combinar filtros por **escola, portaria, cont
 
 **Histórico de medições**, em cima, em uma única tabela. Isso preserva a ordem mesmo quando o mesmo contrato tem registros pagos e em trâmite.
 
-| Portaria | Contrato | Lote | Escola | Nº da medição | Início do período | Fim do período | Data de protocolo | Valor da medição c/ reajuste | Valor pago | Status da medição | Data de pagamento |
+| Portaria | Contrato | Lote | Escola | Nº da medição | Início do período | Fim do período | Data de protocolo | Valor da medição | Valor pago | Status da medição | Data de pagamento |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
-O rótulo **Valor da medição c/ reajuste** é a proposta para o campo de valor. Se houver necessidade de exibir também **Valor protocolado**, ele corresponde à coluna de origem `VALOR PROTOCOLADO`. Destacar o **Total pago** do histórico.
+O rótulo é **Valor da medição** (valor considerado + reajuste). Se houver necessidade de exibir também **Valor protocolado**, ele corresponde à coluna de origem `VALOR PROTOCOLADO`. Destacar o **Total pago** do histórico.
 
 **Situação contratual**, embaixo, com uma linha por **escola e contrato**.
 
 | Escola | Portaria | Contrato | Valor original | Aditivo | % aditado | Contratado c/ aditamento | Medido acumulado | Saldo a medir | Data da OS | Término contratual | Status do contrato | Prazo restante |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
-- **Medido acumulado:** usar o `VALOR MEDIDO` da Base e mostrá-lo junto do `SALDO A MEDIR` da própria fonte. O total das linhas do histórico fica identificado separadamente, porque abrange as medições que passaram pelo filtro.
+- **Medido acumulado:** usar o `VALOR MEDIDO` da Base; o saldo é calculado a partir dele. O total das linhas do histórico fica identificado separadamente, porque abrange as medições que passaram pelo filtro.
 - **% aditado:** calcular `valor do aditivo ÷ valor original`. Nos subtotais e no total geral, dividir a soma dos aditivos pela soma dos valores originais. Com valor original indisponível ou zero, o percentual fica indisponível.
-- **Prazo restante:** calcular em relação à data de referência do relatório. Exemplos de exibição: **Vence em 12 dias**, **Vence hoje** e **Vencido há 5 dias**. O status do contrato continua sendo o da fonte.
-- **Subtotais:** consolidar uma vez por contrato e fechar com o total da contratada no recorte. Se um contrato aparecer em várias portarias, mostrar seu subtotal consolidado no bloco inferior para preservar a ordem do histórico.
+- **Prazo restante:** calcular em relação à data de referência do relatório. Exibição: **12 dias**, **Vence hoje** ou **Vencido há 5 dias**. O status do contrato continua sendo o da fonte.
+- **Totais:** uma linha Total por tabela; os valores por contrato ficam só no **Resumo por contrato**.
 - **Gráfico:** uma pizza no recorte inteiro, ou no contrato selecionado quando o filtro deixar apenas um. A proposta é mostrar **Medido** e **A medir** quando os valores forem comparáveis e fecharem com o total contratado com aditamento. Pago e trâmite continuam nos indicadores e subtotais.
 - **Excel:** usar valores numéricos e datas nativas, preservando o número da medição como código.
 
@@ -65,7 +74,7 @@ O rótulo **Valor da medição c/ reajuste** é a proposta para o campo de valor
 | Portaria | A fonte de medições contém `portaria`, ainda ausente de `MedicaoLida`. Priorizar a portaria da medição e recorrer à da obra apenas quando o vínculo por escola e contrato for inequívoco. Sinalizar divergência para conferência. |
 | Pagas | A fonte usa só `PAGAMENTO EFETUADO` (confirmado em 08/12/2026); no relatório aparece como **Pago**. Sinalizar divergências entre status, data e valor na prévia. |
 | Em trâmite | A regra vigente da Base inclui medições sem pagamento em contratos em andamento, inclusive sem protocolo, e aplica as exclusões já configuradas. Para este relatório, falta decidir se análise e devolução fiscal sem protocolo devem entrar ou se o recorte começa no protocolo. |
-| Valores da situação contratual | Usar `VALOR EMPREENDIMENTO`, `VALOR ADITADO`, `VALOR CONTRATADO COM ADITAMENTO`, `VALOR MEDIDO` e `SALDO A MEDIR` da tabela de obras da Base. OS, término e status vêm do mesmo vínculo. |
+| Valores da situação contratual | Usar `VALOR EMPREENDIMENTO`, `VALOR ADITADO`, `VALOR CONTRATADO COM ADITAMENTO` e `VALOR MEDIDO` da tabela de obras da Base. OS, término e status vêm do mesmo vínculo. |
 
 ### Conferência para a implementação
 

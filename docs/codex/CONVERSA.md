@@ -145,3 +145,6 @@ Vou registrar o plano de SharePoint, alertas e modelos e detalhar a prioridade d
 ### 2026-12-08 · Claude · claude/nifty-rubin-qdzzjg
 - **Fiz:** protótipo do relatório de medições (dados fictícios) em `docs/interface/Medicoes.dc.html` e `MedicoesExcel.dc.html`; o usuário concordou com o plano inteiro. Nenhum código do app mudou.
 
+
+### 2026-12-08 · Claude · claude/nifty-rubin-qdzzjg
+- **Fiz:** ajustes do usuário no protótipo de medições: saldo calculado (contratado c/ aditamento − medido), "Valor da medição", tudo centralizado, sem avisos nem textos explicativos, Total por tabela e "Resumo por contrato" no lugar dos subtotais, prazo "Vencido há N dias". Novos `MedicoesPdfContrato.dc.html` e `MedicoesPdfEscola.dc.html` (PDF A4 paisagem). `PLANO_MEDICOES.md` atualizado. Nenhum código do app mudou.

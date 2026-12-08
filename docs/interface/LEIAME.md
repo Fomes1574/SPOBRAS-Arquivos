@@ -23,6 +23,8 @@ Dez telas do protótipo feito na fase de projeto, mais o menu lateral. Servem de
 | Menu.dc.html | Menu lateral (usado em todas as telas) |
 | Medicoes.dc.html | Relatório de medições (protótipo de 08/12/2026, com filtros e prévia; dados fictícios) |
 | MedicoesExcel.dc.html | Planilha gerada pelo relatório de medições (protótipo; dados fictícios) |
+| MedicoesPdfContrato.dc.html | PDF do relatório de medições por contrato (A4 paisagem; dados fictícios) |
+| MedicoesPdfEscola.dc.html | PDF do relatório de medições por escola (A4 paisagem; dados fictícios) |
 
 ## Estilo
 

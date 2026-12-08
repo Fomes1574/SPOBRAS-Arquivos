@@ -5,7 +5,8 @@
 
 - Dois resumos em Excel foram analisados fora do repositório. O plano de [Medições](PLANO_MEDICOES.md) registra a nova prioridade: histórico das medições pagas e em trâmite, valor pago, empreendimento e portaria. A Situação contratual segue embaixo e a saída fica sem dotação e sem empenho disponível.
 - A [proposta de SharePoint, alertas e biblioteca de modelos](PLANO_SHAREPOINT_ALERTAS_MODELOS.md) ficou registrada para uma etapa futura, com a premissa de custo adicional zero.
-- **Respondido (08/12/2026):** sem protocolo entra (marcada); saldo da fonte com aviso; Lote e período em duas colunas no histórico; trâmite pelo considerado + reajuste. Ver `PLANO_MEDICOES.md`. Status: a fonte usa `PAGAMENTO EFETUADO`, que o relatório mostra como "Pago".
+- **Respondido (08/12/2026):** sem protocolo entra (marcada); saldo calculado (contratado c/ aditamento − medido), sem aviso; Lote e período em duas colunas no histórico; trâmite pelo considerado + reajuste. Ver `PLANO_MEDICOES.md`. Status: a fonte usa `PAGAMENTO EFETUADO`, que o relatório mostra como "Pago".
+- **Protótipo (08/12/2026):** tela, Excel e PDF (por contrato e por escola, A4 paisagem) em `docs/interface/Medicoes*.dc.html`, com os ajustes do usuário (centralizado, sem avisos, Total por tabela, Resumo por contrato, "Vencido há N dias"). Implementação não começou.
 - **Perguntas que estavam abertas:** o relatório inclui as medições em análise fiscal ou devolução fiscal ainda sem data de protocolo, seguindo a regra da Base, ou começa somente após o protocolo? Para o subtotal em trâmite, mostramos o valor considerado mais reajuste (indicador atual) ou mantemos apenas o valor protocolado separado por situação? A fonte oficial usa também o status `PAGO` ou apenas `PAGAMENTO EFETUADO`?
 
 ## PDF para Excel: texto ilegível e formulários (07/12/2026)
