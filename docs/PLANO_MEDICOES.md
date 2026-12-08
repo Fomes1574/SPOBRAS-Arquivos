@@ -1,33 +1,55 @@
 # Medições
 
-## Prioridade de 08/12/2026 — relatório de acompanhamento
+## Projeto do relatório de acompanhamento (08/12/2026)
 
-Criar a aba **Medições** para o fiscal e a contratada acompanharem o histórico e extraírem um relatório da Base. A referência é o resumo em Excel com duas partes: medições primeiro e **Situação contratual** embaixo. Os dois exemplos reais foram lidos fora do repositório.
+A aba **Medições** vai reunir o histórico da contratada para consulta do fiscal e da empresa. A referência visual é o modelo em Excel com o histórico e o total pago primeiro, seguidos da **Situação contratual**. As referências de trabalho foram analisadas fora do repositório. O formato está em revisão antes da implementação.
 
-### Tela e saída propostas
+### Regras definidas pelo usuário
 
-- **Escolher o contrato**, com busca por número, obra ou contratada. Exibir, por padrão, todas as obras do contrato e permitir filtrar por escola ou portaria. O escopo escolhido aparece no cabeçalho do relatório. Como melhoria de uso, oferecer **Todas**, **Pagas** e **Em trâmite** na prévia.
-- **Medições**, em cima. Separar o histórico de pagas e as medições em trâmite, com identificação, contagem e subtotais visíveis. Em cada linha, mostrar nome do empreendimento, portaria, nº da medição, período, datas de protocolo e pagamento, status de origem, valor protocolado e valor pago. Informar contrato, lote e contratada no cabeçalho quando forem comuns ao relatório.
-- **Situação contratual**, embaixo. Uma linha por obra, com empreendimento, portaria, valor original, aditado, contratado com aditamento, medido acumulado, saldo a medir, data da ordem de serviço, término e status do contrato. Fechar com totais monetários do escopo. A prévia e a planilha preservam a separação visual clara do modelo de referência.
-- **Exportar Excel**, com valores que possam ser somados, datas nativas do Excel e número de medição preservado como código. Informar a data da última leitura da Base. Dotação e empenho disponível ficam fora da tela e da exportação.
+- **Um relatório por contratada.** Usar o título **Relatório de medições — [Contratada]**. A empresa aparece no título, sem coluna repetida no histórico. Dotação e empenho disponível ficam fora.
+- **Ordem fixa e crescente**, na tela e no Excel: número da portaria, número do contrato e número da medição. A comparação é numérica, de modo que 2 venha antes de 10, com os identificadores completos e seus zeros iniciais preservados na saída.
+- **Valor da medição:** buscar o **Valor considerado** e somar o **reajuste**, quando houver. **Valor pago** vem da coluna de pagamento da própria medição. **Status da medição** e **Data de pagamento** precisam estar visíveis.
+- **Situação contratual embaixo.** Mostrar o nome de cada obra, o valor original, o aditivo, o contratado com aditamento, a data da OS, o término contratual, o status do contrato e o prazo até o vencimento. Fechar com o total geral do recorte.
 
-### Fontes e critérios
+### Tela e layout propostos
 
-| Informação | Fonte ou regra a validar |
+Selecionar a contratada e permitir combinar filtros por **escola, portaria, contrato, status da medição e período**. Oferecer **Todas**, **Pagas** e **Em trâmite** na prévia. Indicar o recorte e a data da última leitura da Base. Se contrato e lote forem comuns a todo o recorte, podem aparecer também no cabeçalho.
+
+**Histórico de medições**, em cima, em uma única tabela. Isso preserva a ordem mesmo quando o mesmo contrato tem registros pagos e em trâmite.
+
+| Portaria | Contrato | Escola | Nº da medição | Período | Data de protocolo | Valor da medição c/ reajuste | Valor pago | Status da medição | Data de pagamento |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+
+O rótulo **Valor da medição c/ reajuste** é a proposta para o campo de valor. Se houver necessidade de exibir também **Valor protocolado**, ele corresponde à coluna de origem `VALOR PROTOCOLADO`. Destacar o **Total pago** do histórico.
+
+**Situação contratual**, embaixo, com uma linha por **escola e contrato**.
+
+| Escola | Portaria | Contrato | Valor original | Aditivo | % aditado | Contratado c/ aditamento | Medido acumulado | Saldo a medir | Data da OS | Término contratual | Status do contrato | Prazo restante |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+
+- **Medido acumulado:** usar o `VALOR MEDIDO` da Base e mostrá-lo junto do `SALDO A MEDIR` da própria fonte. O total das linhas do histórico fica identificado separadamente, porque abrange as medições que passaram pelo filtro.
+- **% aditado:** calcular `valor do aditivo ÷ valor original`. Nos subtotais e no total geral, dividir a soma dos aditivos pela soma dos valores originais. Com valor original indisponível ou zero, o percentual fica indisponível.
+- **Prazo restante:** calcular em relação à data de referência do relatório. Exemplos de exibição: **Vence em 12 dias**, **Vence hoje** e **Vencido há 5 dias**. O status do contrato continua sendo o da fonte.
+- **Subtotais:** consolidar uma vez por contrato e fechar com o total da contratada no recorte. Se um contrato aparecer em várias portarias, mostrar seu subtotal consolidado no bloco inferior para preservar a ordem do histórico.
+- **Gráfico:** uma pizza no recorte inteiro, ou no contrato selecionado quando o filtro deixar apenas um. A proposta é mostrar **Medido** e **A medir** quando os valores forem comparáveis e fecharem com o total contratado com aditamento. Pago e trâmite continuam nos indicadores e subtotais.
+- **Excel:** usar valores numéricos e datas nativas, preservando o número da medição como código.
+
+### Fontes e critérios a confirmar
+
+| Informação | Fonte ou critério |
 | --- | --- |
-| Medição, período, protocolo, pagamento e status | Tabela `preCadastro_VW_RELATORIO_MEDICOES`, já importada. O período da medição e a data de protocolo são campos distintos. |
-| Valores protocolado e pago | Usar `VALOR PROTOCOLADO` e `VALOR PAGO` da própria medição, em colunas distintas. Nos exemplos, o total pago confere com a soma das linhas, e os valores protocolado e pago coincidem nas linhas de um deles. Essa coincidência não é regra de cálculo. |
-| Portaria | A fonte de medições tem a coluna `portaria`, mas o objeto `MedicaoLida` ainda não a guarda. Proposta: priorizar a portaria da própria medição e recorrer à do cadastro da obra só quando o vínculo por obra e contrato for inequívoco. Se houver divergência, sinalizar para conferência. |
-| Pagas | O status padrão da Base é `PAGAMENTO EFETUADO`. Um resumo de referência usa `PAGO`; confirmar se essa grafia também vem da fonte oficial. Na prévia, sinalizar eventual divergência entre status, data e valor em vez de trocar a classificação silenciosamente. |
-| Em trâmite | O app já conta medições de contratos em andamento com status diferente de `PAGAMENTO EFETUADO`, inclusive sem protocolo, e exclui as sob gestão da SIURB. O indicador atual usa valor considerado mais reajuste, sem remuneração. Preservar a regra existente nos resumos atuais. Confirmar se o novo relatório inclui as pendências anteriores ao protocolo e se deve mostrar o indicador existente além do valor protocolado. |
-| Situação contratual e saldo | A tabela de obras já fornece `VALOR EMPREENDIMENTO`, `VALOR ADITADO`, `VALOR CONTRATADO COM ADITAMENTO`, `VALOR MEDIDO` e `SALDO A MEDIR`, além de OS, término e status. O modelo de referência calcula seu saldo como valor total menos medido. Preferir a coluna `SALDO A MEDIR` da Base e comparar as duas origens antes de adotar qualquer saldo calculado. |
+| Histórico | `preCadastro_VW_RELATORIO_MEDICOES`. O período, o protocolo e o pagamento têm campos distintos. Buscar `VALOR CONSIDERADO`, `VALOR REJUSTE` e `VALOR PAGO` na própria medição. |
+| Portaria | A fonte de medições contém `portaria`, ainda ausente de `MedicaoLida`. Priorizar a portaria da medição e recorrer à da obra apenas quando o vínculo por escola e contrato for inequívoco. Sinalizar divergência para conferência. |
+| Pagas | A Base usa `PAGAMENTO EFETUADO`. Confirmar se `PAGO` também consta da fonte oficial. Sinalizar divergências entre status, data e valor na prévia. |
+| Em trâmite | A regra vigente da Base inclui medições sem pagamento em contratos em andamento, inclusive sem protocolo, e aplica as exclusões já configuradas. Para este relatório, falta decidir se análise e devolução fiscal sem protocolo devem entrar ou se o recorte começa no protocolo. |
+| Valores da situação contratual | Usar `VALOR EMPREENDIMENTO`, `VALOR ADITADO`, `VALOR CONTRATADO COM ADITAMENTO`, `VALOR MEDIDO` e `SALDO A MEDIR` da tabela de obras da Base. OS, término e status vêm do mesmo vínculo. |
 
-### Conferência para o primeiro relatório
+### Conferência para a implementação
 
-- Encaixar o caso de um contrato com várias escolas e portarias. A mesma escola em outro contrato deve ficar fora, e a mesma numeração de medição em obras diferentes deve aparecer nas respectivas obras.
-- Conferir o total pago diretamente das linhas exibidas, sem multiplicar medições por linhas da situação contratual. Conferir aditado, medido e saldo na granularidade de obra.
-- Testar protocolo e pagamento ausentes, diferenças entre valor protocolado e pago, portaria ausente ou divergente, contrato concluído com pagamentos históricos e obra sem medições.
-- Decidir com o usuário se o primeiro lançamento será também no Android e se PDF será um formato além do Excel.
+- Verificar filtros combinados e ordem crescente em um contrato que apareça em duas portarias. Conferir contratos e escolas com códigos parecidos e medições com o mesmo número em obras diferentes.
+- Conciliar totais de pago e do valor da medição com as linhas exibidas. Somar a situação contratual na granularidade de escola e contrato para evitar duplicação por medição.
+- Testar protocolo e pagamento ausentes, diferenças entre valor considerado e pago, reajuste ausente, portaria divergente, pagamento histórico em contrato concluído e obra sem medições.
+- Confirmar o tratamento de medições sem protocolo, o lançamento no Android e a oferta de PDF além do Excel antes de ampliar o escopo de implementação.
 
 ## Estudo anterior — organizar o PDF recebido da contratada
 
