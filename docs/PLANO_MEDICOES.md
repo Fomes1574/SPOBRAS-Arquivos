@@ -11,14 +11,32 @@ A aba **Medições** vai reunir o histórico da contratada para consulta do fisc
 - **Valor da medição:** buscar o **Valor considerado** e somar o **reajuste**, quando houver. **Valor pago** vem da coluna de pagamento da própria medição. **Status da medição** e **Data de pagamento** precisam estar visíveis.
 - **Situação contratual embaixo.** Mostrar o nome de cada obra, o valor original, o aditivo, o contratado com aditamento, a data da OS, o término contratual, o status do contrato e o prazo até o vencimento. Fechar com o total geral do recorte.
 
+### Decisões e ajustes após comparar com o modelo (08/12/2026, Claude)
+
+O modelo em Excel (resumo de uma contratada) foi comparado com este plano fora do repositório. Respostas do usuário:
+
+- **Sem protocolo:** medições em análise ou devolução fiscal ainda sem data de protocolo **entram**, seguindo a regra da Base para "em trâmite", com a situação visível na linha.
+- **Saldo da Situação contratual:** usar `SALDO A MEDIR` da Base e **avisar na prévia** quando ele não bater com `VALOR CONTRATADO COM ADITAMENTO − VALOR MEDIDO`.
+- **Colunas do modelo que continuam no histórico:** **Lote** (muda por contrato, então fica na tabela e não só no cabeçalho) e **Período em duas colunas** (início e fim), além das colunas do plano. Tipologia e valor protocolado ficam de fora.
+- **Subtotal em trâmite:** **valor considerado + reajuste**, o mesmo da coluna da medição.
+
+Ajustes que o modelo mostrou (propostas, conferir na implementação):
+
+- **Medição com letra** (complementar, ex.: "0003C"): fica logo depois da de mesmo número (3 → 3C → 4). No modelo atual a 4 aparece antes da 3C.
+- **Nome da escola de uma fonte só** (a obra na Base): no modelo, a mesma escola aparece com grafias diferentes nas duas tabelas.
+- **Status do contrato e prazo calculado discordando** (ex.: "VENCIDO" com término no futuro): mostrar os dois e destacar a diferença.
+- **% aditado com duas casas:** aditivos de centavos (negativos, por arredondamento) não podem virar "0%".
+- **Impressão:** paisagem, ajustada à largura (a Situação contratual tem 13 colunas).
+- **Excel:** totais com fórmula `SOMA` sobre as linhas, como no modelo, para conferência.
+
 ### Tela e layout propostos
 
 Selecionar a contratada e permitir combinar filtros por **escola, portaria, contrato, status da medição e período**. Oferecer **Todas**, **Pagas** e **Em trâmite** na prévia. Indicar o recorte e a data da última leitura da Base. Se contrato e lote forem comuns a todo o recorte, podem aparecer também no cabeçalho.
 
 **Histórico de medições**, em cima, em uma única tabela. Isso preserva a ordem mesmo quando o mesmo contrato tem registros pagos e em trâmite.
 
-| Portaria | Contrato | Escola | Nº da medição | Período | Data de protocolo | Valor da medição c/ reajuste | Valor pago | Status da medição | Data de pagamento |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Portaria | Contrato | Lote | Escola | Nº da medição | Início do período | Fim do período | Data de protocolo | Valor da medição c/ reajuste | Valor pago | Status da medição | Data de pagamento |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
 O rótulo **Valor da medição c/ reajuste** é a proposta para o campo de valor. Se houver necessidade de exibir também **Valor protocolado**, ele corresponde à coluna de origem `VALOR PROTOCOLADO`. Destacar o **Total pago** do histórico.
 

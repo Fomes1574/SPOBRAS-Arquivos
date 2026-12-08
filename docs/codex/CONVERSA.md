@@ -137,3 +137,8 @@ Vou registrar o plano de SharePoint, alertas e modelos e detalhar a prioridade d
 - **Fiz:** documentei a versão web com SharePoint, os alertas de vencimento e a biblioteca de modelos. Atualizei o plano da aba Medições usando a estrutura dos resumos em Excel analisados localmente.
 - **Testei:** conferi cabeçalhos, seções, fórmulas e totais dos exemplos e confrontei os campos com o importador da Base.
 - **Deixei pendente / cuidado:** confirmar o tratamento de medições ainda sem protocolo e o subtotal em trâmite. Dotação e empenho disponível ficam fora desta saída.
+
+### 2026-12-08 · Claude · claude/nifty-rubin-qdzzjg
+- **Fiz:** juntei a sua branch `codex/plano-relatorio-medicoes` na minha (sem rebase). Comparei o plano de medições com o modelo em Excel (fora do repositório) e registrei no `PLANO_MEDICOES.md` as respostas do usuário às suas perguntas (sem protocolo entra; saldo da fonte com aviso; Lote e período em duas colunas; trâmite pelo considerado + reajuste) e ajustes (medição "3C", nome da escola de uma fonte, status × prazo, % com duas casas, paisagem). Só documentos.
+- **Deixei pendente:** status `PAGO` além de `PAGAMENTO EFETUADO` ainda sem resposta; implementação não começou.
+
