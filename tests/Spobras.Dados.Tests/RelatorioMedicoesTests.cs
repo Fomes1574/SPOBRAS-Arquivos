@@ -54,17 +54,19 @@ public class RelatorioMedicoesTests : IDisposable
     }
 
     [Fact]
-    public void Situacao_calcula_saldo_percentuais_e_prazo()
+    public void Contratos_calcula_saldo_a_pagar_em_tramite_por_escola_e_prazo()
     {
         var r = Montar();
         Assert.Equal(["EMEF Alfa", "EMEI Beta", "CEI Gama"], r.Situacao.Select(s => s.Escola));
 
         var alfa = r.Situacao[0];
-        Assert.Equal(624_634.40m, alfa.Saldo); // contratado c/ aditamento - medido (nunca o saldo da fonte)
+        Assert.Equal(532_504.50m, alfa.Pago); // valor pago da mestra (nao o medido)
+        Assert.Equal(717_429.90m, alfa.Saldo); // valor total - pago (nunca o saldo da fonte)
+        Assert.Equal(99_470m, alfa.Tramite); // medicao 4 protocolada
         Assert.Equal(-0.01m, alfa.PercentualAditado);
-        Assert.Equal(50.03m, alfa.PercentualMedido);
         Assert.Equal("54 dias", alfa.Prazo);
         Assert.False(alfa.Vencido);
+        Assert.Equal(76_000m, r.Situacao[1].Tramite); // EMEI Beta: so a da analise fiscal
 
         var gama = r.Situacao[2];
         Assert.Equal("Vencido há 38 dias", gama.Prazo);
@@ -73,30 +75,60 @@ public class RelatorioMedicoesTests : IDisposable
     }
 
     [Fact]
-    public void Resumo_por_contrato_e_total_geral()
+    public void Soma_por_contrato_e_total_geral_dos_indicadores()
     {
         var r = Montar();
         Assert.Equal(2, r.Contratos.Count);
         var c10 = r.Contratos[0];
         Assert.Equal(("010/EX/2024", "3", "LOTE 12", 2), (c10.Contrato, c10.Portaria, c10.Lote, c10.Escolas));
         Assert.Equal(2_278_934.40m, c10.Contratado);
-        Assert.Equal(800_800m, c10.Medido);
-        Assert.Equal(1_478_134.40m, c10.Saldo);
-        Assert.Equal(35.14m, c10.PercentualMedido);
         Assert.Equal(708_004.50m, c10.Pago);
+        Assert.Equal(1_570_929.90m, c10.Saldo);
+        Assert.Equal(31.07m, c10.PercentualPago);
         Assert.Equal(175_470m, c10.Tramite);
 
         var c27 = r.Contratos[1];
-        Assert.Equal(20.00m, c27.PercentualMedido);
+        Assert.Equal(20.13m, c27.PercentualPago);
         Assert.Equal(152_960m, c27.Pago);
         Assert.Equal(41_000m, c27.Tramite);
 
         var total = r.Total;
         Assert.Equal(3_038_933.72m, total.Contratado);
-        Assert.Equal(952_800m, total.Medido);
-        Assert.Equal(2_086_133.72m, total.Saldo);
+        Assert.Equal(860_964.50m, total.Pago);
+        Assert.Equal(2_177_969.22m, total.Saldo);
+        Assert.Equal(28.33m, total.PercentualPago);
+        Assert.Equal(216_470m, total.Tramite);
         Assert.Equal(1.64m, total.PercentualAditado);
-        Assert.Equal(r.TotalPago, total.Pago);
+        Assert.Equal(r.TotalPago, total.Pago); // nos dados ficticios, o pago da mestra bate com as medicoes pagas
+    }
+
+    [Fact]
+    public void Em_tramite_segue_o_recorte_e_paga_sem_protocolo_fica_sem_data()
+    {
+        var pagas = Montar(new() { Contratada = MedicoesFicticias.Contratada, Recorte = RecorteMedicoes.Pagas });
+        Assert.All(pagas.Situacao, s => Assert.Equal(0m, s.Tramite));
+        Assert.Equal(860_964.50m, pagas.Total.Pago); // o pago e da obra, nao do recorte
+
+        var antiga = Montar().Historico.Single(l => l.Contrato == "027/EX/2024" && l.Numero == "1");
+        Assert.True(antiga.Paga);
+        Assert.Null(antiga.Protocolo);
+    }
+
+    [Theory]
+    [InlineData(new string[0], "")]
+    [InlineData(new[] { "3" }, "3")]
+    [InlineData(new[] { "3", "4" }, "3 e 4")]
+    [InlineData(new[] { "2 (2025)", "3", "4" }, "2 (2025), 3 e 4")]
+    public void Lista_de_portarias_com_virgula_e_e(string[] itens, string esperado) =>
+        Assert.Equal(esperado, RelatorioMedicoes.Lista(itens));
+
+    [Fact]
+    public void Identificacao_com_varias_portarias_junta_num_campo_so()
+    {
+        var r = Montar();
+        Assert.Equal("3 e 4", r.Identificacao.Single(c => c.Rotulo == "Portarias").Valor);
+        var so3 = Montar(new() { Contratada = MedicoesFicticias.Contratada, Portaria = ["3"] });
+        Assert.Equal("3", so3.Identificacao.Single(c => c.Rotulo == "Portaria").Valor);
     }
 
     [Fact]
@@ -176,6 +208,46 @@ public class RelatorioMedicoesTests : IDisposable
         Assert.Equal(1_077_434.50m, r.TotalValor);
 
         Assert.True(repo.RelatorioDeMedicoes(new(), MedicoesFicticias.Hoje).Vazio);
+    }
+
+    [Fact]
+    public void Do_banco_a_portaria_sai_resumida_pela_Dotacoes()
+    {
+        var repo = new BaseRepositorio(new BancoApp(Path.Combine(_pasta, "app.db")));
+        var obras = MedicoesFicticias.Obras.Select(o => o with
+        {
+            Portaria = o.Portaria == "3" ? "PORTARIA CONJUNTA EX Nº 03 (2021)" : o.Contrato == "027/EX/2024" ? "Portaria Conjunta EX nº 02 (2025)" : o.Portaria,
+        }).ToArray();
+        var medicoes = MedicoesFicticias.Medicoes
+            .Select(m => m.Contrato == "010/EX/2024" && m.Numero == "4" ? m with { Portaria = "PORTARIA CONJUNTA EX Nº 03 (2021)" } : m).ToArray();
+        repo.GravarMestra(new MestraImportada(obras, medicoes, [], new Dictionary<long, string?>(), []),
+            new FonteInfo { Id = Fontes.Mestra, Nome = "mestra", Versao = 1, Estado = EstadoFonte.Atualizada });
+
+        // Sem a Dotações nova, o texto fica como a mestra escreve.
+        Assert.Equal("PORTARIA CONJUNTA EX Nº 03 (2021)", repo.RelatorioDeMedicoes(new() { Contratada = MedicoesFicticias.Contratada }, MedicoesFicticias.Hoje)
+            .Situacao.Single(s => s.Escola == "EMEF Alfa").Portaria);
+
+        repo.GravarDotacoes(ImportadorDotacoes.Importar(BaseSintetica.DotacoesComPortariaResumida()),
+            new FonteInfo { Id = Fontes.Dotacoes, Nome = "dotacoes", Versao = 1, Estado = EstadoFonte.Atualizada });
+        var r = repo.RelatorioDeMedicoes(new() { Contratada = MedicoesFicticias.Contratada }, MedicoesFicticias.Hoje);
+        Assert.Equal(["2 (2025)", "3", "3"], r.Situacao.Select(s => s.Portaria));
+        Assert.Equal("3", r.Historico.Single(l => l.Numero == "4").Portaria);
+        Assert.Equal("2 (2025) e 3", r.Identificacao.Single(c => c.Rotulo == "Portarias").Valor);
+
+        // O filtro de portaria usa a forma resumida.
+        Assert.Single(repo.RelatorioDeMedicoes(new() { Contratada = MedicoesFicticias.Contratada, Portaria = ["2 (2025)"] }, MedicoesFicticias.Hoje).Situacao);
+    }
+
+    [Fact]
+    public void Importa_portaria_completa_e_resumida_da_Dotacoes()
+    {
+        var dados = ImportadorDotacoes.Importar(BaseSintetica.DotacoesComPortariaResumida());
+        var p2 = dados.Vinculos.Where(v => v.Portaria.StartsWith("Portaria 2", StringComparison.Ordinal)).Select(v => v.PortariaResumida).ToList();
+        Assert.Equal(["2 (2024)", "2 (2025)"], p2);
+        Assert.All(dados.Vinculos.Where(v => v.Portaria == "Portaria 3"), v => Assert.Equal(("PORTARIA CONJUNTA EX Nº 03 (2021)", "3"), (v.PortariaCompleta, v.PortariaResumida)));
+
+        // Formato antigo (sem as colunas): continua lendo, sem resumida.
+        Assert.All(ImportadorDotacoes.Importar(BaseSintetica.Dotacoes()).Vinculos, v => Assert.Null(v.PortariaResumida));
     }
 
     [Fact]

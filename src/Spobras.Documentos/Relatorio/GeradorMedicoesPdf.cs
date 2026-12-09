@@ -12,8 +12,9 @@ namespace Spobras.Documentos.Relatorio;
 
 /// <summary>
 /// PDF do relatorio de medicoes (A4 paisagem), para fiscais e gestores de contrato: cabecalho, identificacao, execucao
-/// financeira, situacao contratual, resumo por contrato (com mais de um) e historico. Cada tabela fecha com uma linha
-/// Total; nada de subtotal no meio das linhas. Tudo centralizado. Modelo: docs/interface/MedicoesPdfContrato.dc.html.
+/// financeira, quadro "Contratos" (contrato em celula mesclada a esquerda; termino, prazo e status mesclados a direita
+/// quando valem para o contrato todo) e historico. Cada tabela fecha so com a linha Total. Tudo centralizado.
+/// Modelo aprovado: docs/interface/MedicoesPdf.dc.html.
 /// </summary>
 public static class GeradorMedicoesPdf
 {
@@ -28,6 +29,9 @@ public static class GeradorMedicoesPdf
     private static readonly XColor Verde = Rgb(0x166534);
     private static readonly XColor Vermelho = Rgb(0xA1121F);
     private static readonly XColor Laranja = Rgb(0x8A4300);
+    private static readonly XColor CinzaClaro = Rgb(0x9CA3AF);
+    private static readonly XColor FundoContrato = Rgb(0xF4F7FB);
+    private static readonly XColor LinhaContrato = Rgb(0x8FA6BE);
     private static XColor Rgb(int rgb) => XColor.FromArgb((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
 
     private const double LarguraPagina = 841.89;
@@ -39,6 +43,12 @@ public static class GeradorMedicoesPdf
     public static string Reais(decimal? valor) => valor is { } v ? v.ToString("C2", Brasil) : "—";
     public static string Percentual(decimal? valor) => valor is { } v ? v.ToString("0.00", Brasil) + "%" : "—";
     public static string Data(DateOnly? data) => data?.ToString("dd/MM/yyyy", Brasil) ?? "—";
+
+    /// <summary>Protocolo vazio de medicao nao paga: ainda na analise fiscal.</summary>
+    public const string TextoSemProtocolo = "Análise fiscal";
+
+    /// <summary>Texto da coluna Protocolo: data, "—" (paga sem protocolo) ou "Análise fiscal".</summary>
+    public static string TextoProtocolo(LinhaMedicao l) => l.Protocolo is { } p ? Data(p) : l.Paga ? "—" : TextoSemProtocolo;
 
     public static string Nome(RelatorioMedicoes relatorio, DateTimeOffset agora) =>
         NomeArquivo.Corrigir($"Relatório de medições - {Limitar(relatorio.Recorte.Replace('/', '-'))} - {HoraDeBrasilia.De(agora):yyyy-MM-dd}.pdf");
@@ -96,8 +106,7 @@ public static class GeradorMedicoesPdf
             Pagina();
             Identificacao();
             Indicadores();
-            Situacao();
-            if (r.Contratos.Count > 1) ResumoPorContrato();
+            Contratos();
             Historico();
             Rodapes();
         }
@@ -203,10 +212,10 @@ public static class GeradorMedicoesPdf
         private void Indicadores()
         {
             var t = r.Total;
-            (string Rotulo, string Valor)[] numeros =
+            (string Rotulo, string Valor, XColor Cor)[] numeros =
             [
-                ("Contratado c/ aditamento", Reais(t.Contratado)), ("Medido acumulado", Reais(t.Medido)), ("Saldo a medir", Reais(t.Saldo)),
-                ("% medido", Percentual(t.PercentualMedido)), ("Total pago", Reais(r.TotalPago)), ("Em trâmite", Reais(t.Tramite)),
+                ("Valor Total", Reais(t.Contratado), Rgb(0x111827)), ("Pago", Reais(t.Pago), Rgb(0x111827)), ("Saldo a pagar", Reais(t.Saldo), Rgb(0x111827)),
+                ("% pago", Percentual(t.PercentualPago), Rgb(0x111827)), ("Em trâmite", Reais(t.Tramite), Laranja),
             ];
             const double Altura = 38, Vao = 6;
             Secao("Execução financeira", Altura);
@@ -217,58 +226,207 @@ public static class GeradorMedicoesPdf
                 G.DrawRectangle(new XPen(Borda, .6), x, _y, largura, Altura);
                 G.DrawRectangle(new XSolidBrush(Azul), x, _y, largura, 2.2);
                 Escrever(numeros[i].Rotulo.ToUpper(Brasil), x, _y + 8, largura, 6.5, false, Cinza, XStringFormats.TopCenter);
-                Escrever(numeros[i].Valor, x, _y + 19, largura, 11, true, Rgb(0x111827), XStringFormats.TopCenter);
+                Escrever(numeros[i].Valor, x, _y + 19, largura, 11, true, numeros[i].Cor, XStringFormats.TopCenter);
             }
 
             _y += Altura;
         }
 
-        private void Situacao()
+        /// <summary>
+        /// Quadro "Contratos": uma linha por escola, agrupadas por contrato. O contrato (com portaria e lote) fica numa celula
+        /// mesclada; termino, prazo e status do contrato tambem, quando sao iguais em todas as escolas dele. Sem subtotal.
+        /// </summary>
+        private void Contratos()
         {
-            bool comContrato = r.Contratos.Count > 1;
-            var colunas = new List<(string Titulo, double Peso)> { ("Escola", 2.3) };
-            if (comContrato) colunas.Add(("Contrato", 1.1));
-            colunas.AddRange([("Valor original", 1.3), ("Aditivo", 1.1), ("% aditado", .8), ("Contratado c/ aditamento", 1.45),
-                ("Medido acumulado", 1.3), ("Saldo a medir", 1.3), ("% medido", .8), ("Término", .9), ("Prazo restante", 1.45)]);
-            var linhas = r.Situacao.Select(s =>
-            {
-                var celulas = new List<Celula> { s.Escola };
-                if (comContrato) celulas.Add(s.Contrato);
-                celulas.AddRange([Reais(s.Original), Reais(s.Aditivo), Percentual(s.PercentualAditado), Reais(s.Contratado), Reais(s.Medido),
-                    Reais(s.Saldo), Percentual(s.PercentualMedido), Data(s.Termino), new Celula(s.Prazo, s.Vencido ? Vermelho : null, s.Vencido)]);
-                return celulas.ToArray();
-            }).ToList();
+            const double Linha = 15, Tamanho = 7.5;
+            (string Titulo, double Peso)[] colunas =
+            [
+                ("Contrato", 1.3), ("Escola", 1.8), ("Valor P0", 1.2), ("Aditado", 1.05), ("adit %", .62), ("Valor Total", 1.2), ("Pago", 1.2),
+                ("Saldo a pagar", 1.2), ("Em trâmite", 1.1), ("Término", .95), ("Prazo", 1.35), ("Status do contrato", 1.3),
+            ];
+            double soma = colunas.Sum(c => c.Peso);
+            double[] larguras = [.. colunas.Select(c => c.Peso / soma * Largura)];
+            double[] xs = new double[larguras.Length];
+            for (int i = 1; i < xs.Length; i++) xs[i] = xs[i - 1] + larguras[i - 1];
+            var titulos = colunas.Select((c, i) => DuasLinhas(c.Titulo, larguras[i] - 6, Tamanho)).ToList();
+            double cabecalho = titulos.Any(t => t.Count > 1) ? 24 : 17;
+            string titulo = r.Contratos.Count > 1 ? "Contratos" : "Contrato";
 
-            Celula[]? total = null;
-            if (r.Situacao.Count > 1)
+            var grupos = new List<List<SituacaoObra>>();
+            foreach (var s in r.Situacao)
             {
-                var t = r.Total;
-                var celulas = new List<Celula> { "Total" };
-                if (comContrato) celulas.Add("");
-                celulas.AddRange([Reais(t.Original), Reais(t.Aditivo), Percentual(t.PercentualAditado), Reais(t.Contratado), Reais(t.Medido),
-                    Reais(t.Saldo), Percentual(t.PercentualMedido), "", ""]);
-                total = [.. celulas];
+                if (grupos.Count > 0 && string.Equals(grupos[^1][0].Contrato, s.Contrato, StringComparison.OrdinalIgnoreCase)) grupos[^1].Add(s);
+                else grupos.Add([s]);
             }
 
-            Tabela(r.UmaEscola ? "Situação contratual" : "Situação por escola", colunas, linhas, total);
+            Secao(titulo, cabecalho + 2 * Linha);
+            Cabecalhos(titulos, larguras, cabecalho, Tamanho);
+            var fina = new XPen(Borda, .5);
+            int restantes = 0;
+            foreach (var grupo in grupos)
+            {
+                for (int inicio = 0; inicio < grupo.Count;)
+                {
+                    // Um contrato so quebra de pagina se nao couber numa pagina inteira.
+                    double alturaLinha = Math.Max(Linha, 26d / (grupo.Count - inicio));
+                    int cabem = (int)Math.Floor((FimDoConteudo - _y) / Linha);
+                    int quantas = grupo.Count - inicio;
+                    if (quantas * alturaLinha > FimDoConteudo - _y)
+                    {
+                        if (inicio > 0 || _y > 140 || cabem < 2)
+                        {
+                            Pagina();
+                            Secao(titulo, cabecalho + 2 * Linha);
+                            Cabecalhos(titulos, larguras, cabecalho, Tamanho);
+                            continue;
+                        }
+
+                        quantas = cabem;
+                        alturaLinha = Linha;
+                    }
+
+                    var parte = grupo.GetRange(inicio, quantas);
+                    double topo = _y, altura = quantas * alturaLinha;
+                    var primeira = parte[0];
+
+                    // Celula mesclada do contrato: numero e, embaixo, portaria e lote.
+                    G.DrawRectangle(new XSolidBrush(FundoContrato), Margem, topo, larguras[0], altura);
+                    G.DrawRectangle(fina, Margem, topo, larguras[0], altura);
+                    string detalhe = string.Join(" · ", new[]
+                    {
+                        primeira.Portaria.Length > 0 ? "Portaria " + primeira.Portaria : null,
+                        string.IsNullOrWhiteSpace(primeira.Lote) ? null : OpcaoContratoResumo.NomeLote(primeira.Lote),
+                    }.Where(p => p is not null));
+                    double meio = topo + altura / 2;
+                    if (detalhe.Length > 0)
+                    {
+                        Escrever(Caber(primeira.Contrato, larguras[0] - 5, Tamanho, false), Margem, meio - 9.5, larguras[0], Tamanho, false, Texto1, XStringFormats.TopCenter);
+                        double t2 = Encolher(detalhe, larguras[0] - 5, 6.3, false);
+                        Escrever(Caber(detalhe, larguras[0] - 5, t2, false), Margem, meio + 1.5, larguras[0], t2, false, Rgb(0x5B6B7C), XStringFormats.TopCenter);
+                    }
+                    else
+                    {
+                        Escrever(Caber(primeira.Contrato, larguras[0] - 5, Tamanho, false), Margem, meio - 4.5, larguras[0], Tamanho, false, Texto1, XStringFormats.TopCenter);
+                    }
+
+                    // Colunas da direita: mescladas quando iguais no contrato todo.
+                    Func<SituacaoObra, Celula>[] direita =
+                    [
+                        o => Data(o.Termino),
+                        o => new Celula(o.Prazo, o.Vencido ? Vermelho : null, o.Vencido),
+                        o => Vazio(o.StatusContrato ?? ""),
+                    ];
+                    var mesclar = direita.Select(f => parte.Select(f).Distinct().Count() == 1).ToArray();
+
+                    for (int i = 0; i < parte.Count; i++)
+                    {
+                        var o = parte[i];
+                        double y = topo + i * alturaLinha;
+                        if (restantes++ % 2 == 1) G.DrawRectangle(new XSolidBrush(Zebra), Margem + larguras[0], y, xs[9] - larguras[0], alturaLinha);
+                        Celula[] meioCelulas =
+                        [
+                            o.Escola, Reais(o.Original), Reais(o.Aditivo), Percentual(o.PercentualAditado), Reais(o.Contratado), Reais(o.Pago),
+                            Reais(o.Saldo), Reais(o.Tramite),
+                        ];
+                        for (int c = 0; c < meioCelulas.Length; c++) Celula(meioCelulas[c], Margem + xs[c + 1], y, larguras[c + 1], alturaLinha, Tamanho, false, fina);
+                        for (int c = 0; c < direita.Length; c++)
+                        {
+                            if (mesclar[c] && i > 0) continue;
+                            double h = mesclar[c] ? altura : alturaLinha;
+                            if (mesclar[c]) G.DrawRectangle(new XSolidBrush(FundoContrato), Margem + xs[9 + c], y, larguras[9 + c], h);
+                            else if ((restantes - 1) % 2 == 1) G.DrawRectangle(new XSolidBrush(Zebra), Margem + xs[9 + c], y, larguras[9 + c], h);
+                            Celula(direita[c](o), Margem + xs[9 + c], y, larguras[9 + c], h, Tamanho, false, fina);
+                        }
+                    }
+
+                    G.DrawLine(new XPen(LinhaContrato, 1), Margem, topo + altura, Margem + Largura, topo + altura);
+                    _y = topo + altura;
+                    inicio += quantas;
+                }
+            }
+
+            if (r.Situacao.Count > 1)
+            {
+                if (_y + Linha > FimDoConteudo)
+                {
+                    Pagina();
+                    Secao(titulo, cabecalho + Linha);
+                    Cabecalhos(titulos, larguras, cabecalho, Tamanho);
+                }
+
+                var t = r.Total;
+                G.DrawRectangle(new XSolidBrush(FundoTotal), Margem, _y, Largura, Linha);
+                Celula(new Celula("Total", null, true), Margem, _y, larguras[0] + larguras[1], Linha, Tamanho, true, fina);
+                Celula[] valores = [Reais(t.Original), Reais(t.Aditivo), Percentual(t.PercentualAditado), Reais(t.Contratado), Reais(t.Pago), Reais(t.Saldo), Reais(t.Tramite)];
+                for (int c = 0; c < valores.Length; c++) Celula(valores[c], Margem + xs[c + 2], _y, larguras[c + 2], Linha, Tamanho, true, fina);
+                Celula("", Margem + xs[9], _y, Largura - xs[9], Linha, Tamanho, true, fina);
+                G.DrawLine(new XPen(Azul, 1.4), Margem, _y, Margem + Largura, _y);
+                _y += Linha;
+            }
         }
 
-        private void ResumoPorContrato()
+        /// <summary>Faixa azul com os titulos das colunas (em ate duas linhas).</summary>
+        private void Cabecalhos(IReadOnlyList<List<string>> titulos, double[] larguras, double altura, double tamanho)
         {
-            (string, double)[] colunas =
-            [
-                ("Contrato", 1.1), ("Portaria", .8), ("Lote", .8), ("Escolas", .6), ("Contratado c/ aditamento", 1.45), ("Medido acumulado", 1.3),
-                ("Saldo a medir", 1.3), ("% medido", .75), ("Total pago", 1.3), ("Em trâmite", 1.2),
-            ];
-            var linhas = r.Contratos.Select(c => new Celula[]
+            double x = Margem;
+            G.DrawRectangle(new XSolidBrush(Azul), Margem, _y, Largura, altura);
+            for (int i = 0; i < titulos.Count; i++)
             {
-                c.Contrato, Vazio(c.Portaria), c.Lote is { } l ? OpcaoContratoResumo.NomeLote(l) : "—", c.Escolas.ToString(Brasil), Reais(c.Contratado),
-                Reais(c.Medido), Reais(c.Saldo), Percentual(c.PercentualMedido), Reais(c.Pago), Reais(c.Tramite),
-            }).ToList();
-            var t = r.Total;
-            Celula[] total = ["Total", "", "", t.Escolas.ToString(Brasil), Reais(t.Contratado), Reais(t.Medido), Reais(t.Saldo),
-                Percentual(t.PercentualMedido), Reais(t.Pago), Reais(t.Tramite)];
-            Tabela("Resumo por contrato", colunas, linhas, total);
+                double topo = _y + (altura - titulos[i].Count * (tamanho + 1.5)) / 2;
+                foreach (string parte in titulos[i])
+                {
+                    Escrever(parte, x, topo, larguras[i], tamanho, true, XColors.White, XStringFormats.TopCenter);
+                    topo += tamanho + 1.5;
+                }
+
+                x += larguras[i];
+            }
+
+            _y += altura;
+        }
+
+        /// <summary>
+        /// Celula com borda e texto centralizado. O texto encolhe ate 6 pt; se ainda nao couber e houver altura, quebra em duas
+        /// linhas; so depois disso e cortado.
+        /// </summary>
+        private void Celula(Celula c, double x, double y, double largura, double altura, double tamanho, bool total, XPen caneta)
+        {
+            G.DrawRectangle(caneta, x, y, largura, altura);
+            if (c.Texto.Length == 0) return;
+            bool forte = total || c.Forte;
+            double util = largura - 5;
+            double t = Encolher(c.Texto, util, tamanho, forte);
+            var cor = c.Cor ?? Texto1;
+            if (G.MeasureString(c.Texto, Fonte(t, forte)).Width > util && altura >= 2 * (6.5 + 1.5) + 3)
+            {
+                var linhas = QuebrarEmDuas(c.Texto, util, 6.5, forte);
+                double topoTexto = y + (altura - linhas.Count * 8) / 2;
+                foreach (string linha in linhas)
+                {
+                    Escrever(linha, x, topoTexto, largura, 6.5, forte, cor, XStringFormats.TopCenter);
+                    topoTexto += 8;
+                }
+
+                return;
+            }
+
+            Escrever(Caber(c.Texto, util, t, forte), x, y + (altura - t) / 2 - .5, largura, t, forte, cor, XStringFormats.TopCenter);
+        }
+
+        private List<string> QuebrarEmDuas(string texto, double largura, double tamanho, bool forte)
+        {
+            var fonte = Fonte(tamanho, forte);
+            string[] palavras = texto.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            for (int corte = palavras.Length - 1; corte > 0; corte--)
+            {
+                string primeira = string.Join(' ', palavras[..corte]);
+                if (G.MeasureString(primeira, fonte).Width <= largura)
+                {
+                    return [primeira, Caber(string.Join(' ', palavras[corte..]), largura, tamanho, forte)];
+                }
+            }
+
+            return [Caber(texto, largura, tamanho, forte)];
         }
 
         private void Historico()
@@ -278,12 +436,16 @@ public static class GeradorMedicoesPdf
             if (comContrato) colunas.AddRange([("Portaria", .7), ("Contrato", 1.05)]);
             colunas.AddRange([("Escola", 2.2), ("Nº med.", .65), ("Início", .85), ("Fim", .85), ("Protocolo", .9), ("Valor da medição", 1.3),
                 ("Valor pago", 1.3), ("Status", 1.55), ("Pagamento", .9)]);
+            // A coluna Status cabe o status mais comprido do recorte (ex.: "CADASTRADO PARA FATURAMENTO") em 7,5 pt.
+            var minimas = new double[colunas.Count];
+            var negrito = Fonte(7.5, true);
+            minimas[^2] = r.Historico.Select(l => G.MeasureString(l.Status, negrito).Width + 8).DefaultIfEmpty(0).Max();
             var linhas = r.Historico.Select(l =>
             {
                 var celulas = new List<Celula>();
                 if (comContrato) celulas.AddRange([Vazio(l.Portaria), l.Contrato]);
                 celulas.AddRange([l.Escola, l.Numero, Data(l.Inicio), Data(l.Fim),
-                    l.Protocolo is { } p ? Data(p) : new Celula("Sem protocolo", Laranja), Reais(l.Valor), l.Pago is { } pago ? Reais(pago) : "",
+                    Protocolo(l), Reais(l.Valor), l.Pago is { } pago ? Reais(pago) : "",
                     new Celula(l.Status, l.Paga ? Verde : Azul, true), l.Pagamento is { } d ? Data(d) : ""]);
                 return celulas.ToArray();
             }).ToList();
@@ -293,17 +455,37 @@ public static class GeradorMedicoesPdf
             total[0] = "Total";
             total[antes] = Reais(r.TotalValor);
             total[antes + 1] = Reais(r.TotalPago);
-            Tabela("Histórico de medições", colunas, linhas, linhas.Count > 0 ? total : null, "Nenhuma medição com esses filtros.");
+            Tabela("Histórico de medições", colunas, linhas, linhas.Count > 0 ? total : null, "Nenhuma medição com esses filtros.", minimas);
         }
+
+        /// <summary>
+        /// Sem data de protocolo: medicao paga (contratos antigos, de antes do sistema) mostra "—"; nao paga ainda esta na
+        /// analise fiscal (nao subiu para a GEC).
+        /// </summary>
+        private static Celula Protocolo(LinhaMedicao l) =>
+            l.Protocolo is { } p ? Data(p) : l.Paga ? new Celula("—", CinzaClaro) : new Celula(TextoSemProtocolo, Laranja, true);
 
         private static string Vazio(string texto) => string.IsNullOrWhiteSpace(texto) ? "—" : texto;
 
         private void Tabela(string titulo, IReadOnlyList<(string Titulo, double Peso)> colunas, IReadOnlyList<Celula[]> linhas, Celula[]? total,
-            string? semLinhas = null)
+            string? semLinhas = null, double[]? minimas = null)
         {
             const double Altura = 15, Tamanho = 7.5;
             double soma = colunas.Sum(c => c.Peso);
             double[] larguras = [.. colunas.Select(c => c.Peso / soma * Largura)];
+            // Nenhuma coluna fica mais estreita que a palavra mais longa do seu titulo nem que a minima pedida
+            // (ex.: o status mais comprido); a diferenca sai das colunas que tem folga, na proporcao da folga.
+            var negritoTitulo = Fonte(Tamanho, true);
+            double[] piso = [.. colunas.Select((c, i) => Math.Min(Largura * .3, Math.Max(minimas?[i] ?? 0,
+                c.Titulo.Split(' ').Max(p => G.MeasureString(p, negritoTitulo).Width) + 8)))];
+            for (int i = 0; i < larguras.Length; i++) larguras[i] = Math.Max(larguras[i], piso[i]);
+            for (int volta = 0; volta < 5; volta++)
+            {
+                double excesso = larguras.Sum() - Largura;
+                double folga = larguras.Select((l, i) => l - piso[i]).Sum();
+                if (excesso <= .01 || folga <= .01) break;
+                for (int i = 0; i < larguras.Length; i++) larguras[i] -= Math.Min(excesso, folga) * (larguras[i] - piso[i]) / folga;
+            }
             var titulos = colunas.Select((c, i) => DuasLinhas(c.Titulo, larguras[i] - 6, Tamanho)).ToList();
             double Cabecalho = titulos.Any(t => t.Count > 1) ? 24 : 17;
 
@@ -362,7 +544,7 @@ public static class GeradorMedicoesPdf
                 if (_y + Altura > FimDoConteudo)
                 {
                     Pagina();
-                    Secao(titulo + " (continuação)", Cabecalho + Altura);
+                    Secao(titulo, Cabecalho + Altura);
                     Cabecalhos();
                 }
 
@@ -374,7 +556,7 @@ public static class GeradorMedicoesPdf
                 if (_y + Altura > FimDoConteudo)
                 {
                     Pagina();
-                    Secao(titulo + " (continuação)", Cabecalho + Altura);
+                    Secao(titulo, Cabecalho + Altura);
                     Cabecalhos();
                 }
 

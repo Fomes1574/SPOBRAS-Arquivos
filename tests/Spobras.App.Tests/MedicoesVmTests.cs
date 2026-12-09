@@ -31,8 +31,9 @@ public class MedicoesVmTests : ComApp
         m.Contratada = m.Contratadas[0];
         Assert.True(m.TemRelatorio);
         Assert.Equal($"Relatório de medições — {m.Contratada}", m.Titulo);
-        Assert.Equal(6, m.Indicadores.Count);
+        Assert.Equal(["Valor Total", "Pago", "Saldo a pagar", "% pago", "Em trâmite"], m.Indicadores.Select(i => i.Rotulo));
         Assert.NotEmpty(m.Situacao);
+        Assert.True(m.Situacao[0].InicioDoContrato);
         Assert.Contains(m.Historico, l => l.Total);
         Assert.DoesNotContain(m.Historico, l => l.Status == "PAGAMENTO EFETUADO");
 
@@ -49,6 +50,31 @@ public class MedicoesVmTests : ComApp
         tela.MostrarBaseCommand.Execute("andamento");
         Assert.False(tela.VendoMedicoes);
         Assert.True(tela.EmAndamento);
+    }
+
+    [Fact]
+    public async Task Busca_a_contratada_por_parte_do_nome_sem_acento()
+    {
+        var tela = await Abrir();
+        tela.VendoMedicoes = true;
+        var m = tela.Medicoes;
+        string nome = m.Contratadas[0];
+        string trecho = nome[..Math.Min(5, nome.Length)].ToLowerInvariant();
+
+        m.BuscaContratada = trecho;
+        Assert.Contains(nome, m.SugestoesContratada);
+        Assert.Equal(BuscaPorTrecho.Filtrar(m.Contratadas, trecho), m.SugestoesContratada);
+        Assert.True(m.ListaContratadaAberta);
+        Assert.Null(m.Contratada);
+
+        m.BuscaContratada = "zzzz nada";
+        Assert.Empty(m.SugestoesContratada);
+        Assert.False(m.ListaContratadaAberta);
+
+        m.BuscaContratada = nome;
+        Assert.Equal(nome, m.Contratada);
+        Assert.False(m.ListaContratadaAberta);
+        Assert.True(m.TemRelatorio);
     }
 
     [Fact]

@@ -33,32 +33,34 @@ public sealed record LinhaMedicao(
     string Portaria, string Contrato, string? Lote, string Escola, string Numero, DateOnly? Inicio, DateOnly? Fim, DateOnly? Protocolo,
     decimal Valor, decimal? Pago, string Status, DateOnly? Pagamento, bool Paga);
 
-/// <summary>Situacao contratual de uma obra (escola + contrato). O saldo a medir e calculado: contratado com aditamento menos medido.</summary>
+/// <summary>
+/// Uma escola do quadro "Contratos" (obra = escola + contrato). Valor P0 = valor do empreendimento; Valor Total = contratado com
+/// aditamento; Pago = valor pago da mestra; Saldo a pagar = Valor Total menos Pago; Em tramite = soma das medicoes nao pagas do recorte.
+/// </summary>
 public sealed record SituacaoObra(
-    string Escola, string Portaria, string Contrato, string? Lote, decimal? Original, decimal? Aditivo, decimal? Contratado, decimal? Medido,
-    DateOnly? DataOs, DateOnly? Termino, string? StatusContrato, string Prazo, bool Vencido)
+    string Escola, string Portaria, string Contrato, string? Lote, decimal? Original, decimal? Aditivo, decimal? Contratado, decimal? Pago,
+    decimal Tramite, DateOnly? DataOs, DateOnly? Termino, string? StatusContrato, string Prazo, bool Vencido)
 {
-    public decimal? Saldo => Contratado is { } c && Medido is { } m ? c - m : null;
+    public decimal? Saldo => Contratado is { } c && Pago is { } p ? c - p : null;
     public decimal? PercentualAditado => RelatorioMedicoes.Percentual(Aditivo, Original);
-    public decimal? PercentualMedido => RelatorioMedicoes.Percentual(Medido, Contratado);
 }
 
-/// <summary>Numeros de um contrato no recorte (tabela "Resumo por contrato" e indicadores).</summary>
+/// <summary>Numeros de um contrato no recorte (soma das escolas dele) e, sem contrato, o total geral.</summary>
 public sealed record ResumoMedicoes(
-    string Contrato, string Portaria, string? Lote, int Escolas, decimal Original, decimal Aditivo, decimal Contratado, decimal Medido,
-    decimal Pago, decimal Tramite, decimal ValorDasMedicoes)
+    string Contrato, string Portaria, string? Lote, int Escolas, decimal Original, decimal Aditivo, decimal Contratado, decimal Pago,
+    decimal Tramite)
 {
-    public decimal Saldo => Contratado - Medido;
+    public decimal Saldo => Contratado - Pago;
     public decimal? PercentualAditado => RelatorioMedicoes.Percentual(Aditivo, Original);
-    public decimal? PercentualMedido => RelatorioMedicoes.Percentual(Medido, Contratado);
+    public decimal? PercentualPago => RelatorioMedicoes.Percentual(Pago, Contratado);
 }
 
 /// <summary>Um campo da identificacao do PDF (rotulo e valor).</summary>
 public sealed record CampoIdentificacao(string Rotulo, string Valor);
 
 /// <summary>
-/// Relatorio de medicoes de uma contratada (docs/ARQUITETURA.md, secao 13): historico em ordem de portaria, contrato e
-/// numero da medicao; situacao contratual por escola; resumo por contrato e totais. Nada e lido da planilha aqui:
+/// Relatorio de medicoes de uma contratada (docs/ARQUITETURA.md, secao 13.8): quadro "Contratos" (escolas agrupadas por
+/// contrato, so com o total no fim) e historico em ordem de portaria, contrato e numero da medicao. Nada e lido da planilha aqui:
 /// recebe as obras e as medicoes ja lidas.
 /// </summary>
 public sealed record RelatorioMedicoes(
@@ -70,8 +72,7 @@ public sealed record RelatorioMedicoes(
     public const string Pago = "Pago";
 
     public ResumoMedicoes Total => new("", "", null, Situacao.Count, Contratos.Sum(c => c.Original), Contratos.Sum(c => c.Aditivo),
-        Contratos.Sum(c => c.Contratado), Contratos.Sum(c => c.Medido), Contratos.Sum(c => c.Pago), Contratos.Sum(c => c.Tramite),
-        Contratos.Sum(c => c.ValorDasMedicoes));
+        Contratos.Sum(c => c.Contratado), Contratos.Sum(c => c.Pago), Contratos.Sum(c => c.Tramite));
 
     public decimal TotalValor => Historico.Sum(l => l.Valor);
     public decimal TotalPago => Historico.Sum(l => l.Pago ?? 0);
@@ -99,7 +100,7 @@ public sealed record RelatorioMedicoes(
             {
                 var c = Contratos[0];
                 partes.Add("Contrato " + c.Contrato);
-                if (c.Portaria.Length > 0) partes.Add((c.Portaria.Contains(',') ? "Portarias " : "Portaria ") + c.Portaria);
+                if (c.Portaria.Length > 0) partes.Add((c.Portaria.Contains(',') || c.Portaria.Contains(" e ") ? "Portarias " : "Portaria ") + c.Portaria);
                 if (!string.IsNullOrWhiteSpace(c.Lote)) partes.Add(OpcaoContratoResumo.NomeLote(c.Lote));
             }
             else
@@ -150,7 +151,8 @@ public sealed record RelatorioMedicoes(
                 Somar("Contratada", Contratada);
                 Somar("Contratos", Contratos.Count.ToString(Brasil));
                 Somar("Escolas", Situacao.Count.ToString(Brasil));
-                Somar("Portarias", string.Join(", ", Situacao.Select(s => s.Portaria).Where(p => p.Length > 0).Distinct().Order(OrdemNatural.Instancia)));
+                var portarias = Situacao.Select(s => s.Portaria).Where(p => p.Length > 0).Distinct().Order(OrdemNatural.Instancia).ToList();
+                Somar(portarias.Count == 1 ? "Portaria" : "Portarias", Lista(portarias));
             }
 
             Somar("Data da OS", Comum(s => s.DataOs is { } d ? Data(d) : null));
@@ -160,6 +162,10 @@ public sealed record RelatorioMedicoes(
             return campos;
         }
     }
+
+    /// <summary>"3", "3 e 4", "2 (2025), 3 e 4".</summary>
+    public static string Lista(IReadOnlyList<string> itens) =>
+        itens.Count <= 1 ? string.Concat(itens) : string.Join(", ", itens.Take(itens.Count - 1)) + " e " + itens[^1];
 
     public static string Data(DateOnly data) => data.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 
@@ -223,10 +229,7 @@ public sealed record RelatorioMedicoes(
             var doContrato = porContrato.GetValueOrDefault(obra.Contrato.Trim()) ?? [];
             bool andamento = MedicoesEmTramite.Situacao(obra, doContrato) is not (SituacaoContrato.Concluido or SituacaoContrato.Ignorado);
             var (prazo, vencido) = Prazo(obra.Termino, obra.StatusContrato, hoje);
-            situacao.Add(new SituacaoObra(obra.Empreendimento.Trim(), obra.Portaria?.Trim() ?? "", obra.Contrato.Trim(), obra.Lote?.Trim(),
-                obra.ValorEmpreendimento, obra.ValorAditado, obra.ValorContratadoComAditamento, obra.ValorMedido, obra.DataOs, obra.Termino,
-                obra.StatusContrato?.Trim(), prazo, vencido));
-
+            int antes = historico.Count;
             foreach (var m in doContrato.Where(m => Chave(m.Empreendimento) == Chave(obra.Empreendimento)))
             {
                 if (MedicoesEmTramite.Classificar(m.StatusContrato) == SituacaoContrato.Ignorado) continue;
@@ -244,6 +247,11 @@ public sealed record RelatorioMedicoes(
                     m.Numero?.Trim() ?? "", m.Inicio, m.Fim, m.Protocolo, (m.ValorConsiderado ?? 0) + (m.ValorReajuste ?? 0),
                     paga ? m.ValorPago : null, status, paga ? m.Pagamento : null, paga));
             }
+
+            decimal tramite = historico.Skip(antes).Where(l => !l.Paga).Sum(l => l.Valor);
+            situacao.Add(new SituacaoObra(obra.Empreendimento.Trim(), obra.Portaria?.Trim() ?? "", obra.Contrato.Trim(), obra.Lote?.Trim(),
+                obra.ValorEmpreendimento, obra.ValorAditado, obra.ValorContratadoComAditamento, obra.ValorPago, tramite, obra.DataOs, obra.Termino,
+                obra.StatusContrato?.Trim(), prazo, vencido));
         }
 
         var ordemTexto = StringComparer.Create(Brasil, true);
@@ -260,11 +268,10 @@ public sealed record RelatorioMedicoes(
 
         var contratos = situacao.GroupBy(s => s.Contrato, StringComparer.OrdinalIgnoreCase).Select(g =>
         {
-            var linhas = historico.Where(l => string.Equals(l.Contrato, g.Key, StringComparison.OrdinalIgnoreCase)).ToList();
-            var portarias = g.Select(s => s.Portaria).Where(p => p.Length > 0).Distinct().Order(OrdemNatural.Instancia);
-            return new ResumoMedicoes(g.Key, string.Join(", ", portarias), g.Select(s => s.Lote).FirstOrDefault(l => !string.IsNullOrWhiteSpace(l)),
-                g.Count(), g.Sum(s => s.Original ?? 0), g.Sum(s => s.Aditivo ?? 0), g.Sum(s => s.Contratado ?? 0), g.Sum(s => s.Medido ?? 0),
-                linhas.Sum(l => l.Pago ?? 0), linhas.Where(l => !l.Paga).Sum(l => l.Valor), linhas.Sum(l => l.Valor));
+            var portarias = g.Select(s => s.Portaria).Where(p => p.Length > 0).Distinct().Order(OrdemNatural.Instancia).ToList();
+            return new ResumoMedicoes(g.Key, Lista(portarias), g.Select(s => s.Lote).FirstOrDefault(l => !string.IsNullOrWhiteSpace(l)),
+                g.Count(), g.Sum(s => s.Original ?? 0), g.Sum(s => s.Aditivo ?? 0), g.Sum(s => s.Contratado ?? 0), g.Sum(s => s.Pago ?? 0),
+                g.Sum(s => s.Tramite));
         }).ToList();
 
         string nome = daContratada.Select(o => o.Contratada?.Trim()).FirstOrDefault(c => !string.IsNullOrEmpty(c)) ?? filtro.Contratada.Trim();

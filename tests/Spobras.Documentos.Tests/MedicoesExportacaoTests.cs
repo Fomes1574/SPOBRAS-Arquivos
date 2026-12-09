@@ -47,30 +47,63 @@ public sealed class MedicoesExportacaoTests : IDisposable
         string texto = Texto(pdf);
         foreach (string esperado in new[]
                  {
-                     "Relatório de medições", "IDENTIFICAÇÃO", "EXECUÇÃO FINANCEIRA", "SITUAÇÃO POR ESCOLA", "HISTÓRICO DE MEDIÇÕES",
-                     "1.478.134,40", "35,14%", "883.474,50", "708.004,50", "175.470,00", "Sem protocolo", "0003C", "Página 1 de 1", "08/12/2026",
+                     "Relatório de medições", "IDENTIFICAÇÃO", "EXECUÇÃO FINANCEIRA", "CONTRATO", "HISTÓRICO DE MEDIÇÕES",
+                     "VALOR TOTAL", "SALDO A PAGAR", "% PAGO", "EM TRÂMITE", "Valor P0", "Aditado", "adit %", "Saldo a pagar", "Em trâmite",
+                     "1.570.929,90", "31,07%", "883.474,50", "708.004,50", "175.470,00", "99.470,00", "Análise fiscal", "0003C",
+                     "Portaria 3 · Lote 12", "Página 1 de 1", "08/12/2026",
                  })
         {
             Assert.Contains(esperado, texto);
         }
 
-        Assert.DoesNotContain("RESUMO POR CONTRATO", texto); // um contrato so: o resumo repetiria o total
-        Assert.DoesNotContain("PAGAMENTO EFETUADO", texto);
+        foreach (string fora in new[] { "RESUMO POR CONTRATO", "PAGAMENTO EFETUADO", "MEDIDO", "Medido", "Sem protocolo", "Subtotal" })
+        {
+            Assert.DoesNotContain(fora, texto);
+        }
     }
 
     [Fact]
     public void Pdf_por_escola_e_da_contratada_inteira()
     {
         string escola = Texto(Pdf(Relatorio(new() { Contratada = MedicoesFicticias.Contratada, Escola = ["EMEF Alfa"] }), "escola.pdf"));
-        Assert.Contains("SITUAÇÃO CONTRATUAL", escola);
+        Assert.Contains("CONTRATO", escola);
         Assert.Contains("631.974,50", escola);
         Assert.DoesNotContain("EMEI Beta", escola);
 
         string tudo = Texto(Pdf(Relatorio(), "contratada.pdf"));
-        Assert.Contains("RESUMO POR CONTRATO", tudo);
+        Assert.Contains("CONTRATOS", tudo);
+        Assert.Contains("3 e 4", tudo); // portarias da identificacao num campo so
         Assert.Contains("Vencido há 38 dias", tudo);
-        Assert.Contains("2.086.133,72", tudo);
+        Assert.Contains("2.177.969,22", tudo);
+        Assert.Contains("216.470,00", tudo);
         Assert.Contains("1.077.434,50", tudo);
+        Assert.Contains("—", tudo); // medicao antiga paga sem protocolo
+        Assert.DoesNotContain("RESUMO POR CONTRATO", tudo);
+    }
+
+    [Fact]
+    public void Status_mais_comprido_da_base_cabe_inteiro_na_coluna()
+    {
+        var medicoes = MedicoesFicticias.Medicoes
+            .Select(m => m.Contrato == "027/EX/2024" && m.Numero == "3" ? m with { Status = "CADASTRADO PARA FATURAMENTO" } : m).ToArray();
+        string pdf = Pdf(Relatorio(medicoes: medicoes), "status.pdf");
+        string texto = Texto(pdf);
+        Assert.Contains("CADASTRADO PARA FATURAMENTO", texto);
+        Assert.DoesNotContain("…", texto);
+    }
+
+    [Fact]
+    public void Contrato_com_muitas_escolas_quebra_pagina_sem_perder_o_total()
+    {
+        var obras = Enumerable.Range(1, 45).Select(i => MedicoesFicticias.Obra(i, "010/EX/2024", $"EMEF Escola {i:00}", "3", "LOTE 12", 100_000m, 0m,
+            10_000m, new(2025, 1, 1), new(2027, 1, 1), "VIGENTE")).ToArray();
+        string pdf = Pdf(Relatorio(obras: obras, medicoes: []), "muitas-escolas.pdf");
+        using var doc = PdfDocument.Open(pdf);
+        Assert.True(doc.NumberOfPages >= 2);
+        string texto = Texto(pdf);
+        Assert.Contains("EMEF Escola 45", texto);
+        Assert.Contains("4.500.000,00", texto);
+        Assert.DoesNotContain("CONTINUAÇÃO", texto.ToUpperInvariant());
     }
 
     [Fact]
@@ -85,7 +118,8 @@ public sealed class MedicoesExportacaoTests : IDisposable
         using var doc = PdfDocument.Open(pdf);
         Assert.True(doc.NumberOfPages >= 3);
         var ultima = string.Join(" ", doc.GetPage(doc.NumberOfPages).GetWords().Select(w => w.Text));
-        Assert.Contains("(CONTINUAÇÃO)", ultima);
+        Assert.Contains("HISTÓRICO DE MEDIÇÕES", ultima); // so o titulo da secao, sem "(continuação)"
+        Assert.DoesNotContain("CONTINUAÇÃO", ultima);
         Assert.Contains("Total", ultima);
         Assert.Contains("70.000,00", ultima);
         Assert.Contains($"Página {doc.NumberOfPages} de {doc.NumberOfPages}", ultima);
@@ -125,22 +159,35 @@ public sealed class MedicoesExportacaoTests : IDisposable
         string TextoDe(string r) => celulas[r].InlineString?.InnerText ?? celulas[r].CellValue?.Text ?? "";
 
         Assert.Equal("Relatório de medições — Construtora Alfa Ltda", TextoDe("A1"));
-        Assert.Equal("Histórico de medições", TextoDe("A3"));
-        Assert.Equal("Valor da medição", TextoDe("I4"));
-        Assert.Equal("0003C", TextoDe("E11"));
-        Assert.Equal(CellValues.InlineString, celulas["E11"].DataType!.Value);
-        Assert.Equal("Sem protocolo", TextoDe("H10"));
-        Assert.Equal("152554.50", TextoDe("I9"));
-        Assert.Equal("Pago", TextoDe("K5"));
-        Assert.Equal("SUM(I5:I15)", celulas["I16"].CellFormula!.Text);
-        Assert.Equal("SUM(J5:J15)", celulas["J16"].CellFormula!.Text);
+        var mesclas = folha.Descendants<MergeCell>().Select(m => m.Reference!.Value).ToList();
 
-        Assert.Equal("Situação contratual", TextoDe("A18"));
-        Assert.Equal("G20-H20", celulas["I20"].CellFormula!.Text); // saldo calculado
-        Assert.Equal("Vencido há 38 dias", TextoDe("M22"));
-        Assert.Equal("SUM(I20:I22)", celulas["I23"].CellFormula!.Text);
-        Assert.Equal("Resumo por contrato", TextoDe("A25"));
-        Assert.Equal("Total", TextoDe("A29"));
+        // Contratos: escolas agrupadas, contrato mesclado, termino mesclado quando igual
+        Assert.Equal("Contratos", TextoDe("A3"));
+        Assert.Equal(["Contrato", "Portaria", "Lote", "Escola", "Valor P0", "Aditado", "adit %", "Valor Total", "Pago", "Saldo a pagar", "Em trâmite",
+            "Término", "Prazo", "Status do contrato"], "ABCDEFGHIJKLMN".Select(c => TextoDe($"{c}4")));
+        Assert.Equal("010/EX/2024", TextoDe("A5"));
+        Assert.Equal("3", TextoDe("B5"));
+        Assert.Equal("", TextoDe("A6"));
+        Assert.Contains("A5:A6", mesclas);
+        Assert.Contains("L5:L6", mesclas);
+        Assert.Equal("H5-I5", celulas["J5"].CellFormula!.Text); // saldo a pagar calculado
+        Assert.Equal("99470", TextoDe("K5"));
+        Assert.Equal("Vencido há 38 dias", TextoDe("M7"));
+        Assert.Equal("Total", TextoDe("A8"));
+        Assert.Equal("SUM(J5:J7)", celulas["J8"].CellFormula!.Text);
+        Assert.Equal("SUM(K5:K7)", celulas["K8"].CellFormula!.Text);
+
+        // Historico
+        Assert.Equal("Histórico de medições", TextoDe("A10"));
+        Assert.Equal("Valor da medição", TextoDe("I11"));
+        Assert.Equal("0003C", TextoDe("E18"));
+        Assert.Equal(CellValues.InlineString, celulas["E18"].DataType!.Value);
+        Assert.Equal("Análise fiscal", TextoDe("H17"));
+        Assert.Equal("—", TextoDe("H20")); // paga sem protocolo
+        Assert.Equal("152554.50", TextoDe("I16"));
+        Assert.Equal("Pago", TextoDe("K12"));
+        Assert.Equal("SUM(I12:I22)", celulas["I23"].CellFormula!.Text);
+        Assert.Equal("SUM(J12:J22)", celulas["J23"].CellFormula!.Text);
 
         var setup = folha.Descendants<PageSetup>().Single();
         Assert.Equal(OrientationValues.Landscape, setup.Orientation!.Value);

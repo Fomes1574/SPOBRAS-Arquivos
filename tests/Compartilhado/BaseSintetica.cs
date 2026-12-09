@@ -140,6 +140,26 @@ public static class BaseSintetica
         [6m, "015/EX/2025", 3364m, null, "Construção", "CEU Teta", null, "A Licitar Obras", 200000m, 220000m, null, null],
     ];
 
+    /// <summary>
+    /// Dotações Completas no formato novo: com "Portaria Completa" e "Portaria Resumida" (a portaria 2 tem uma por ano e a
+    /// resumida leva o ano).
+    /// </summary>
+    public static PlanilhaFalsa DotacoesComPortariaResumida()
+    {
+        var planilha = new PlanilhaFalsa();
+        planilha.AbasPorNome["Planilha2"] =
+        [
+            [null, "Portarias", "Portaria Completa", "Portaria Resumida", "Contratos de receita (Por onde vem o dinheiro para obra)", "Dotações Completas",
+                "Dotação Resumida", "Dotação Resumida + Descrição"],
+            [null, "Portaria 2 (2024)", "PORTARIA CONJUNTA EX Nº 02 (2024)", "2 (2024)", "016/EX/2026", "16.10.12.368.3010.3363.4490.3900.00", "3363", "Construção de CEU"],
+            [null, "Portaria 2 (2025)", "PORTARIA CONJUNTA EX Nº 02 (2025)", "2 (2025)", "019/EX/2026", "16.10.12.365.3010.3359.4490.5100.00", "3359", "Construção de CEI"],
+            [null, "Portaria 3", "PORTARIA CONJUNTA EX Nº 03 (2021)", "3", "015/EX/2025", "16.10.12.365.3025.3362.4490.5100.00", "3362", "Ampliação e Reforma"],
+            [null, "Portaria 3 (Construção Nova)", "PORTARIA CONJUNTA EX Nº 03 (2021)", "3", "164/EX/2025", "16.10.12.365.3010.3359.4490.5100.00", "3359", "Construção de CEI"],
+            [null, "Portaria 4", "PORTARIA CONJUNTA EX Nº 04 (2022)", "4", "301/EX/2022", "16.10.12.365.3025.3362.4490.5100.00", "3362", "Ampliação e Reforma"],
+        ];
+        return planilha;
+    }
+
     /// <summary>Dotações Completas sintetica, com cabecalhos fora da primeira linha e um espaco no lugar do ponto.</summary>
     public static PlanilhaFalsa Dotacoes()
     {

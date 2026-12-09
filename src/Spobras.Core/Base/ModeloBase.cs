@@ -155,7 +155,8 @@ public sealed record EmpenhoLido(
 
 // ---- Base de portarias e dotacoes (Dotações Completas.xlsx) ----
 
-public sealed record PortariaBase(long Id, string Rotulo, int? Numero, int? Ano);
+/// <summary>Portaria da Dotações. Completa e Resumida vêm das colunas "Portaria Completa" e "Portaria Resumida" (opcionais).</summary>
+public sealed record PortariaBase(long Id, string Rotulo, int? Numero, int? Ano, string? Completa = null, string? Resumida = null);
 
 public sealed record VinculoBase(
     long Id, string Portaria, string ContratoReceita, string? Finalidade, string DotacaoCompleta, string? DotacaoOriginal,

@@ -223,6 +223,12 @@ public sealed class BancoApp
             valor_com_remuneracao integer null
         );
         """,
+
+        // 10: portaria completa e resumida (colunas da Dotações), para o relatorio de medicoes mostrar "3" e "2 (2025)"
+        """
+        alter table Portaria add column completa text null;
+        alter table Portaria add column resumida text null;
+        """,
     ];
 
     private const string SufixoRestaurar = ".restaurar";

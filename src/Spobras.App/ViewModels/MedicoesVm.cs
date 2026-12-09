@@ -11,14 +11,20 @@ using Spobras.Documentos.Relatorio;
 namespace Spobras.App.ViewModels;
 
 /// <summary>Uma linha das tabelas da tela, ja com os valores escritos como saem no PDF.</summary>
+/// <remarks>AnaliseFiscal: medicao nao paga e sem protocolo (laranja). Protocolo "—": paga sem protocolo (cinza).</remarks>
 public sealed record LinhaMedicaoVm(string Portaria, string Contrato, string Lote, string Escola, string Numero, string Inicio, string Fim,
-    string Protocolo, bool SemProtocolo, string Valor, string Pago, string Status, bool Paga, string Pagamento, bool Total = false);
+    string Protocolo, bool AnaliseFiscal, string Valor, string Pago, string Status, bool Paga, string Pagamento, bool Total = false)
+{
+    public bool PagaSemProtocolo => Paga && Protocolo == "—";
+}
 
-public sealed record SituacaoObraVm(string Escola, string Portaria, string Contrato, string Original, string Aditivo, string PercentualAditado,
-    string Contratado, string Medido, string Saldo, string DataOs, string Termino, string Status, string Prazo, bool Vencido, bool Total = false);
-
-public sealed record ResumoContratoMedicoesVm(string Contrato, string Portaria, string Lote, string Escolas, string Contratado, string Medido,
-    string Saldo, string PercentualMedido, string Pago, string Tramite, bool Total = false);
+/// <summary>
+/// Uma escola do quadro "Contratos". Como no PDF, o contrato (com portaria e lote) so aparece na primeira escola dele, e
+/// termino, prazo e status do contrato ficam so na primeira quando valem para o contrato todo.
+/// </summary>
+public sealed record SituacaoObraVm(string Contrato, string Detalhe, string Escola, string Original, string Aditivo, string PercentualAditado,
+    string Contratado, string Pago, string Saldo, string Tramite, string Termino, string Prazo, string Status, bool Vencido,
+    bool InicioDoContrato = false, bool Total = false);
 
 public sealed record IndicadorVm(string Rotulo, string Valor);
 
@@ -54,10 +60,19 @@ public sealed partial class MedicoesVm : ObservableObject
     public ObservableCollection<IndicadorVm> Indicadores { get; } = [];
     public ObservableCollection<LinhaMedicaoVm> Historico { get; } = [];
     public ObservableCollection<SituacaoObraVm> Situacao { get; } = [];
-    public ObservableCollection<ResumoContratoMedicoesVm> ResumoPorContrato { get; } = [];
+
+    /// <summary>Contratadas que batem com o texto digitado no campo (por trecho, sem acento).</summary>
+    public ObservableCollection<string> SugestoesContratada { get; } = [];
 
     [ObservableProperty]
     private string? _contratada;
+
+    /// <summary>Texto do campo Contratada: digitar parte do nome mostra as contratadas que tem o trecho.</summary>
+    [ObservableProperty]
+    private string _buscaContratada = "";
+
+    [ObservableProperty]
+    private bool _listaContratadaAberta;
 
     [ObservableProperty]
     private IReadOnlyList<string> _escola = [];
@@ -96,12 +111,11 @@ public sealed partial class MedicoesVm : ObservableObject
     private bool _ocupado;
 
     public bool TemRelatorio => Relatorio is { Vazio: false };
-    public bool VariosContratos => TemResumoPorContrato;
-    public bool TemResumoPorContrato => Relatorio is { Contratos.Count: > 1 };
+    public bool VariosContratos => Relatorio is { Contratos.Count: > 1 };
     public bool TemHistorico => Relatorio is { Historico.Count: > 0 };
     public string Titulo => Relatorio is { Vazio: false } r ? $"Relatório de medições — {r.Contratada}" : "Relatório de medições";
     public string Subtitulo => Relatorio is { Vazio: false } r ? r.Subtitulo : "";
-    public string TituloSituacao => Relatorio is { UmaEscola: true } ? "Situação contratual" : "Situação por escola";
+    public string TituloSituacao => VariosContratos ? "Contratos" : "Contrato";
     public string TotalValor => Relatorio is { } r ? GeradorMedicoesPdf.Reais(r.TotalValor) : "";
     public string TotalPago => Relatorio is { } r ? GeradorMedicoesPdf.Reais(r.TotalPago) : "";
 
@@ -121,6 +135,8 @@ public sealed partial class MedicoesVm : ObservableObject
         Contratadas.Clear();
         foreach (string c in _base.Contratadas()) Contratadas.Add(c);
         Contratada = Contratadas.FirstOrDefault(c => string.Equals(c, atual, StringComparison.OrdinalIgnoreCase));
+        BuscaContratada = Contratada ?? "";
+        Repor(SugestoesContratada, Contratadas);
         _atualizando = false;
         LerContratada();
     }
@@ -164,46 +180,47 @@ public sealed partial class MedicoesVm : ObservableObject
         Indicadores.Clear();
         Historico.Clear();
         Situacao.Clear();
-        ResumoPorContrato.Clear();
         if (Relatorio is { Vazio: false } r)
         {
             var t = r.Total;
-            Indicadores.Add(new("Contratado c/ aditamento", GeradorMedicoesPdf.Reais(t.Contratado)));
-            Indicadores.Add(new("Medido acumulado", GeradorMedicoesPdf.Reais(t.Medido)));
-            Indicadores.Add(new("Saldo a medir", GeradorMedicoesPdf.Reais(t.Saldo)));
-            Indicadores.Add(new("% medido", GeradorMedicoesPdf.Percentual(t.PercentualMedido)));
-            Indicadores.Add(new("Total pago", GeradorMedicoesPdf.Reais(r.TotalPago)));
+            Indicadores.Add(new("Valor Total", GeradorMedicoesPdf.Reais(t.Contratado)));
+            Indicadores.Add(new("Pago", GeradorMedicoesPdf.Reais(t.Pago)));
+            Indicadores.Add(new("Saldo a pagar", GeradorMedicoesPdf.Reais(t.Saldo)));
+            Indicadores.Add(new("% pago", GeradorMedicoesPdf.Percentual(t.PercentualPago)));
             Indicadores.Add(new("Em trâmite", GeradorMedicoesPdf.Reais(t.Tramite)));
             foreach (var l in r.Historico)
             {
                 Historico.Add(new(l.Portaria, l.Contrato, Lote(l.Lote), l.Escola, l.Numero, GeradorMedicoesPdf.Data(l.Inicio), GeradorMedicoesPdf.Data(l.Fim),
-                    l.Protocolo is { } p ? GeradorMedicoesPdf.Data(p) : "Sem protocolo", l.Protocolo is null, GeradorMedicoesPdf.Reais(l.Valor),
+                    GeradorMedicoesPdf.TextoProtocolo(l), l.Protocolo is null && !l.Paga, GeradorMedicoesPdf.Reais(l.Valor),
                     l.Pago is { } pago ? GeradorMedicoesPdf.Reais(pago) : "", l.Status, l.Paga, l.Pagamento is { } d ? GeradorMedicoesPdf.Data(d) : ""));
             }
 
-            foreach (var s in r.Situacao)
+            foreach (var grupo in r.Situacao.GroupBy(s => s.Contrato, StringComparer.OrdinalIgnoreCase))
             {
-                Situacao.Add(new(s.Escola, s.Portaria, s.Contrato, GeradorMedicoesPdf.Reais(s.Original), GeradorMedicoesPdf.Reais(s.Aditivo),
-                    GeradorMedicoesPdf.Percentual(s.PercentualAditado), GeradorMedicoesPdf.Reais(s.Contratado), GeradorMedicoesPdf.Reais(s.Medido),
-                    GeradorMedicoesPdf.Reais(s.Saldo), GeradorMedicoesPdf.Data(s.DataOs), GeradorMedicoesPdf.Data(s.Termino), s.StatusContrato ?? "",
-                    s.Prazo, s.Vencido));
+                var escolas = grupo.ToList();
+                bool mesmoTermino = escolas.Select(s => s.Termino).Distinct().Count() == 1;
+                bool mesmoPrazo = escolas.Select(s => s.Prazo).Distinct().Count() == 1;
+                bool mesmoStatus = escolas.Select(s => s.StatusContrato).Distinct().Count() == 1;
+                for (int i = 0; i < escolas.Count; i++)
+                {
+                    var s = escolas[i];
+                    bool primeira = i == 0;
+                    string detalhe = string.Join(" · ", new[] { s.Portaria.Length > 0 ? "Portaria " + s.Portaria : "", Lote(s.Lote) }.Where(p => p.Length > 0));
+                    Situacao.Add(new(primeira ? s.Contrato : "", primeira ? detalhe : "", s.Escola, GeradorMedicoesPdf.Reais(s.Original),
+                        GeradorMedicoesPdf.Reais(s.Aditivo), GeradorMedicoesPdf.Percentual(s.PercentualAditado), GeradorMedicoesPdf.Reais(s.Contratado),
+                        GeradorMedicoesPdf.Reais(s.Pago), GeradorMedicoesPdf.Reais(s.Saldo), GeradorMedicoesPdf.Reais(s.Tramite),
+                        primeira || !mesmoTermino ? GeradorMedicoesPdf.Data(s.Termino) : "", primeira || !mesmoPrazo ? s.Prazo : "",
+                        primeira || !mesmoStatus ? s.StatusContrato ?? "" : "", s.Vencido, InicioDoContrato: primeira));
+                }
             }
 
-            foreach (var c in r.Contratos)
+            if (r.Situacao.Count > 1)
             {
-                ResumoPorContrato.Add(new(c.Contrato, c.Portaria, Lote(c.Lote), c.Escolas.ToString(Formato.PtBr), GeradorMedicoesPdf.Reais(c.Contratado),
-                    GeradorMedicoesPdf.Reais(c.Medido), GeradorMedicoesPdf.Reais(c.Saldo), GeradorMedicoesPdf.Percentual(c.PercentualMedido),
-                    GeradorMedicoesPdf.Reais(c.Pago), GeradorMedicoesPdf.Reais(c.Tramite)));
+                Situacao.Add(new("Total", "", "", GeradorMedicoesPdf.Reais(t.Original), GeradorMedicoesPdf.Reais(t.Aditivo),
+                    GeradorMedicoesPdf.Percentual(t.PercentualAditado), GeradorMedicoesPdf.Reais(t.Contratado), GeradorMedicoesPdf.Reais(t.Pago),
+                    GeradorMedicoesPdf.Reais(t.Saldo), GeradorMedicoesPdf.Reais(t.Tramite), "", "", "", false, Total: true));
             }
 
-            if (r.Contratos.Count > 1)
-            {
-                ResumoPorContrato.Add(new("Total", "", "", t.Escolas.ToString(Formato.PtBr), GeradorMedicoesPdf.Reais(t.Contratado),
-                    GeradorMedicoesPdf.Reais(t.Medido), GeradorMedicoesPdf.Reais(t.Saldo), GeradorMedicoesPdf.Percentual(t.PercentualMedido),
-                    GeradorMedicoesPdf.Reais(t.Pago), GeradorMedicoesPdf.Reais(t.Tramite), Total: true));
-            }
-
-            if (r.Situacao.Count > 1) Situacao.Add(Total(r));
             if (r.Historico.Count > 0)
             {
                 Historico.Add(new("", "", "", "Total", "", "", "", "", false, GeradorMedicoesPdf.Reais(r.TotalValor), GeradorMedicoesPdf.Reais(r.TotalPago),
@@ -213,7 +230,7 @@ public sealed partial class MedicoesVm : ObservableObject
 
         foreach (string nome in new[]
                  {
-                     nameof(TemRelatorio), nameof(TemResumoPorContrato), nameof(VariosContratos), nameof(TemHistorico), nameof(Titulo), nameof(Subtitulo), nameof(TituloSituacao),
+                     nameof(TemRelatorio), nameof(VariosContratos), nameof(TemHistorico), nameof(Titulo), nameof(Subtitulo), nameof(TituloSituacao),
                      nameof(TotalValor), nameof(TotalPago), nameof(Aviso), nameof(Leitura),
                  })
         {
@@ -222,13 +239,6 @@ public sealed partial class MedicoesVm : ObservableObject
     }
 
     private static string Lote(string? lote) => string.IsNullOrWhiteSpace(lote) ? "" : OpcaoContratoResumo.NomeLote(lote);
-
-    private static SituacaoObraVm Total(RelatorioMedicoes r)
-    {
-        var t = r.Total;
-        return new("Total", "", "", GeradorMedicoesPdf.Reais(t.Original), GeradorMedicoesPdf.Reais(t.Aditivo), GeradorMedicoesPdf.Percentual(t.PercentualAditado),
-            GeradorMedicoesPdf.Reais(t.Contratado), GeradorMedicoesPdf.Reais(t.Medido), GeradorMedicoesPdf.Reais(t.Saldo), "", "", "", "", false, Total: true);
-    }
 
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -241,7 +251,14 @@ public sealed partial class MedicoesVm : ObservableObject
         switch (e.PropertyName)
         {
             case nameof(Contratada):
+                _atualizando = true;
+                if (Contratada is { } escolhida) BuscaContratada = escolhida;
+                ListaContratadaAberta = false;
+                _atualizando = false;
                 LerContratada();
+                break;
+            case nameof(BuscaContratada):
+                Buscar();
                 break;
             case nameof(Escola) or nameof(Portaria) or nameof(Contrato) or nameof(Status) or nameof(Recorte):
                 Montar();
@@ -252,6 +269,28 @@ public sealed partial class MedicoesVm : ObservableObject
                 if (texto.Trim().Length == 0 || Data(texto) is not null) Montar();
                 break;
         }
+    }
+
+    /// <summary>
+    /// Digitou no campo Contratada: a lista mostra as que tem o trecho (as que comecam com ele primeiro). Nome igual a uma
+    /// contratada a escolhe.
+    /// </summary>
+    private void Buscar()
+    {
+        string texto = BuscaContratada ?? "";
+        string? igual = Contratadas.FirstOrDefault(c => string.Equals(c.Trim(), texto.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (igual is not null)
+        {
+            if (!string.Equals(igual, Contratada, StringComparison.Ordinal)) Contratada = igual;
+            ListaContratadaAberta = false;
+            return;
+        }
+
+        var achadas = BuscaPorTrecho.Filtrar(Contratadas, texto);
+        _atualizando = true;
+        Repor(SugestoesContratada, achadas);
+        _atualizando = false;
+        ListaContratadaAberta = texto.Trim().Length > 0 && achadas.Count > 0;
     }
 
     [RelayCommand]

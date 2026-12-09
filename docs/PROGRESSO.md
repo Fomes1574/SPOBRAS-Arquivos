@@ -1,5 +1,12 @@
 # Progresso
 
+## Relatório de medições, versão 2 (09/12/2026)
+
+- **Pronto (PC):** tabela **Contratos** no lugar de Situação e Resumo (opção B aprovada: escolas agrupadas por contrato, Valor P0, Aditado, adit %, Valor Total, Pago, Saldo a pagar, Em trâmite por escola, Término, Prazo e Status mesclados); 5 números na Execução financeira; portaria na forma curta da Dotações ("3", "2 (2025)"); status como no sistema (só "Pago" muda); protocolo "—" (paga sem protocolo) ou "Análise fiscal"; coluna Status do tamanho do maior status; sem "(continuação)"; busca da contratada por parte do nome. Detalhes em `ARQUITETURA.md`, seção 13.8.
+- **Para o usuário:** reler a Dotações (Configurações) para o app guardar as portarias resumidas; sem isso a portaria aparece como está na mestra. "Pago" agora vem da coluna `VALOR PAGO` da mestra.
+- **Testado:** todas as suítes no Linux com estresse; PDFs (contrato, escola, contratada, 45 escolas, status comprido, 70 medições) e planilha conferidos em imagem.
+- **Falta:** a aba no celular.
+
 
 ## Relatório de medições (08/12/2026)
 

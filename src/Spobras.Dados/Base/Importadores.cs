@@ -285,7 +285,7 @@ public static class ImportadorMestra
 
 public sealed record VinculoImportado(
     string Portaria, int? Numero, int? Ano, string ContratoReceita, string? Finalidade, string Dotacao, string? DotacaoOriginal,
-    string? Resumida, string? Descricao);
+    string? Resumida, string? Descricao, string? PortariaCompleta = null, string? PortariaResumida = null);
 
 public sealed record DotacoesImportadas(IReadOnlyList<VinculoImportado> Vinculos, IReadOnlyList<string> Avisos);
 
@@ -308,7 +308,8 @@ public static class ImportadorDotacoes
         var grade = planilha.LerAba(AbaPrincipal);
         var (linha, colunas) = Cabecalhos(grade,
             ["portarias"], ["contratos de receita"], ["dotações completas", "dotacoes completas"],
-            ["dotação resumida + descrição", "dotacao resumida + descricao"], ["dotação resumida", "dotacao resumida"]);
+            ["dotação resumida + descrição", "dotacao resumida + descricao"], ["dotação resumida", "dotacao resumida"],
+            ["portaria completa"], ["portaria resumida"]);
         if (linha < 0)
         {
             throw new ImportacaoInvalidaException(
@@ -316,6 +317,7 @@ public static class ImportadorDotacoes
         }
 
         int cPortaria = colunas[0], cReceita = colunas[1], cCompleta = colunas[2], cDescricao = colunas[3], cResumida = colunas[4];
+        int cPortariaCompleta = colunas[5], cPortariaResumida = colunas[6];
         var avisos = new List<string>();
         var vinculos = new List<VinculoImportado>();
         var chaves = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -353,7 +355,9 @@ public static class ImportadorDotacoes
             vinculos.Add(new VinculoImportado(portaria, lida.Numero, lida.Ano, receita, lida.Complemento, dotacao.Completa,
                 dotacao.Corrigida ? dotacao.Original : null,
                 cResumida >= 0 ? ImportadorMestra.Texto(l[cResumida]) : null,
-                cDescricao >= 0 ? ImportadorMestra.Texto(l[cDescricao]) : null));
+                cDescricao >= 0 ? ImportadorMestra.Texto(l[cDescricao]) : null,
+                cPortariaCompleta >= 0 ? ImportadorMestra.Texto(l[cPortariaCompleta]) : null,
+                cPortariaResumida >= 0 ? ImportadorMestra.Texto(l[cPortariaResumida]) : null));
         }
 
         if (vinculos.Count == 0)

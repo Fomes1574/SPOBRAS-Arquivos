@@ -102,8 +102,12 @@ public sealed partial class BaseRepositorio(BancoApp banco)
             {
                 using var nova = conexao.CreateCommand();
                 nova.Transaction = tx;
-                nova.CommandText = "insert into Portaria (rotulo, numero, ano) values ($rotulo, $numero, $ano); select last_insert_rowid();";
-                Valores(Parametros(nova, "$rotulo", "$numero", "$ano"), v.Portaria, v.Numero, v.Ano);
+                nova.CommandText = """
+                    insert into Portaria (rotulo, numero, ano, completa, resumida) values ($rotulo, $numero, $ano, $completa, $resumida);
+                    select last_insert_rowid();
+                    """;
+                Valores(Parametros(nova, "$rotulo", "$numero", "$ano", "$completa", "$resumida"), v.Portaria, v.Numero, v.Ano,
+                    v.PortariaCompleta, v.PortariaResumida);
                 portariaId = (long)nova.ExecuteScalar()!;
                 ids[v.Portaria] = portariaId;
             }
@@ -440,12 +444,13 @@ public sealed partial class BaseRepositorio(BancoApp banco)
     {
         using var conexao = banco.Abrir();
         using var cmd = conexao.CreateCommand();
-        cmd.CommandText = "select id, rotulo, numero, ano from Portaria order by numero, ano, rotulo";
+        cmd.CommandText = "select id, rotulo, numero, ano, completa, resumida from Portaria order by numero, ano, rotulo";
         using var r = cmd.ExecuteReader();
         var lista = new List<PortariaBase>();
         while (r.Read())
         {
-            lista.Add(new PortariaBase(r.GetInt64(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetInt32(2), r.IsDBNull(3) ? null : r.GetInt32(3)));
+            lista.Add(new PortariaBase(r.GetInt64(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetInt32(2), r.IsDBNull(3) ? null : r.GetInt32(3),
+                Txt(r, 4), Txt(r, 5)));
         }
 
         return lista;

@@ -115,6 +115,7 @@ Sem tabelas nomeadas. Ler pela posição dos cabeçalhos (localizar o texto, nã
 
 - Aba `Planilha2` (principal): cabeçalhos na linha 2, colunas B a F: `Portarias` · `Contratos de receita (Por onde vem o dinheiro para obra)` · `Dotações Completas` · `Dotação Resumida` · `Dotação Resumida + Descrição`. Dados até a linha 27.
 - Aba `Planilha1` (conferência): cabeçalhos na linha 1 (`Dotações Completas` · `Dotação Resumida + Descrição`), e na linha 15 a tabela `Portarias` · `Contratos de receita (…)`.
+- Layout novo da `Planilha2` (desde 12/2026): `Portarias` · `Portaria Completa` · `Portaria Resumida` · `Contratos de receita (…)` · `Dotações Completas` · `Dotação Resumida` · `Dotação Resumida + Descrição`. A portaria 2 tem uma linha por ano (resumida "2 (ano)"). As duas colunas novas são opcionais no importador.
 - Na `Planilha2` a coluna `Dotação Resumida + Descrição` traz só a descrição; na `Planilha1` traz "resumida - descrição".
 
 ## Modelos recebidos (não são fontes; ficam só no PC do usuário)
