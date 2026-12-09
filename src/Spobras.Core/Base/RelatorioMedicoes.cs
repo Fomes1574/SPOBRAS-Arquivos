@@ -121,7 +121,7 @@ public sealed record RelatorioMedicoes(
     /// <summary>Recorte em poucas palavras, para o nome do arquivo e o rodape.</summary>
     public string Recorte => UmaEscola ? Situacao[0].Escola : UmContrato ? "Contrato " + Contratos[0].Contrato : Contratada;
 
-    /// <summary>Campos da identificacao: so os que valem para o recorte inteiro.</summary>
+    /// <summary>Campos da identificacao: so os que valem para o recorte inteiro (os do contrato, so com um contrato).</summary>
     public IReadOnlyList<CampoIdentificacao> Identificacao
     {
         get
@@ -155,10 +155,14 @@ public sealed record RelatorioMedicoes(
                 Somar(portarias.Count == 1 ? "Portaria" : "Portarias", Lista(portarias));
             }
 
-            Somar("Data da OS", Comum(s => s.DataOs is { } d ? Data(d) : null));
-            Somar("Término", Comum(s => s.Termino is { } d ? Data(d) : null));
-            Somar("Status do contrato", Comum(s => s.StatusContrato));
-            Somar("Prazo restante", Comum(s => s.Prazo == "—" ? null : s.Prazo));
+            // Datas, status e prazo sao do contrato: com mais de um contrato ficam so na tabela Contratos.
+            if (UmContrato || UmaEscola)
+            {
+                Somar("Data da OS", Comum(s => s.DataOs is { } d ? Data(d) : null));
+                Somar("Término", Comum(s => s.Termino is { } d ? Data(d) : null));
+                Somar("Status do contrato", Comum(s => s.StatusContrato));
+                Somar("Prazo restante", Comum(s => s.Prazo == "—" ? null : s.Prazo));
+            }
             return campos;
         }
     }

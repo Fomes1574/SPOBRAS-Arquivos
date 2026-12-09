@@ -1,5 +1,12 @@
 # Progresso
 
+## Relatório de medições: correções do PDF real (09/12/2026)
+
+- **Problema (PDF real do usuário, analisado só fora do repositório):** portaria completa no topo, na tabela e nas medições; "Status do contrato" na Identificação com 4 contratos; portaria e lote cortados com "…" na célula do contrato; nomes de escola cortados. Os testes usavam portaria sintética igual à da Dotações e não pegaram o caso da Dotações ainda não relida.
+- **Corrigido:** portaria sempre curta (sem a Dotações relida, o número lido do texto); com mais de um contrato, Identificação sem dados de contrato; contrato, portaria e lote um embaixo do outro; nada de "…" no PDF (quebra em linhas e a linha cresce); "Histórico de medições" virou "Medições" (PDF, Excel e tela); prévia também quebra o texto.
+- **Testes novos:** portaria no formato da mestra sem Dotações relida, vários contratos com nomes longos (sem "…", sem passar da margem), Identificação sem status com contratos iguais.
+- **Desempenho:** revisão feita; travamento vem da prévia (cálculo na tela, tabelas refeitas linha por linha e sem virtualização). Plano em [`PLANO_MEDICOES_DESEMPENHO.md`](PLANO_MEDICOES_DESEMPENHO.md), aguardando o usuário.
+
 ## Relatório de medições, versão 2 (09/12/2026)
 
 - **Pronto (PC):** tabela **Contratos** no lugar de Situação e Resumo (opção B aprovada: escolas agrupadas por contrato, Valor P0, Aditado, adit %, Valor Total, Pago, Saldo a pagar, Em trâmite por escola, Término, Prazo e Status mesclados); 5 números na Execução financeira; portaria na forma curta da Dotações ("3", "2 (2025)"); status como no sistema (só "Pago" muda); protocolo "—" (paga sem protocolo) ou "Análise fiscal"; coluna Status do tamanho do maior status; sem "(continuação)"; busca da contratada por parte do nome. Detalhes em `ARQUITETURA.md`, seção 13.8.

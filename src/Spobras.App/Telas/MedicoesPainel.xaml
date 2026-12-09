@@ -13,7 +13,8 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="Padding" Value="6,0" />
+            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
 
         <Style x:Key="Tabela" TargetType="DataGrid">
@@ -27,7 +28,8 @@
             <Setter Property="HorizontalGridLinesBrush" Value="#D9DEE5" />
             <Setter Property="VerticalGridLinesBrush" Value="#D9DEE5" />
             <Setter Property="BorderBrush" Value="#D9DEE5" />
-            <Setter Property="RowHeight" Value="26" />
+            <Setter Property="RowHeight" Value="NaN" />
+            <Setter Property="MinRowHeight" Value="26" />
             <Setter Property="AlternationCount" Value="2" />
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
             <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
@@ -229,7 +231,7 @@
                                         <DataTemplate>
                                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                                 <TextBlock Text="{Binding Contrato}" HorizontalAlignment="Center" />
-                                                <TextBlock Text="{Binding Detalhe}" FontSize="11" Foreground="#5B6B7C" HorizontalAlignment="Center"
+                                                <TextBlock Text="{Binding Detalhe}" FontSize="11" Foreground="#5B6B7C" HorizontalAlignment="Center" TextAlignment="Center"
                                                            Visibility="{Binding Detalhe, Converter={StaticResource VisivelSe}}" />
                                             </StackPanel>
                                         </DataTemplate>
@@ -272,10 +274,10 @@
                             </DataGrid.Columns>
                         </DataGrid>
 
-                        <TextBlock Text="Histórico de medições" Style="{StaticResource Secao}" />
+                        <TextBlock Text="Medições" Style="{StaticResource Secao}" />
                         <TextBlock Text="Nenhuma medição com esses filtros." Style="{StaticResource Texto2}" HorizontalAlignment="Center" Margin="0,8"
                                    Visibility="{Binding TemHistorico, Converter={StaticResource VisivelSeNao}}" />
-                        <DataGrid Style="{StaticResource Tabela}" ItemsSource="{Binding Historico}" AutomationProperties.Name="Histórico de medições"
+                        <DataGrid Style="{StaticResource Tabela}" ItemsSource="{Binding Historico}" AutomationProperties.Name="Medições"
                                   Visibility="{Binding TemHistorico, Converter={StaticResource Visivel}}">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Portaria" Binding="{Binding Portaria}" ElementStyle="{StaticResource Centro}" Width="0.6*" />

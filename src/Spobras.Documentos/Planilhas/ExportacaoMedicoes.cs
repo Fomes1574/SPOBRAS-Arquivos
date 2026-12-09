@@ -186,7 +186,7 @@ public static class ExportacaoMedicoes
         m.Nova();
 
         // Historico
-        Faixa(m, "Histórico de medições", Secao, Largura);
+        Faixa(m, "Medições", Secao, Largura);
         Titulos(m, ["Portaria", "Contrato", "Lote", "Escola", "Nº med.", "Início", "Fim", "Protocolo", "Valor da medição", "Valor pago", "Status", "Pagamento"]);
         primeira = m.Linha + 1;
         foreach (var h in r.Historico)

@@ -52,13 +52,8 @@ public sealed partial class BaseRepositorio
         var obras = Buscar(new FiltroObras { Empresa = [contratada], OcultarStatusContrato = ocultos ?? [] }, int.MaxValue).Obras;
         var medicoes = Medicoes(obras.Select(o => o.Contrato.Trim())).Values.SelectMany(m => m).ToList();
 
-        // Portaria na forma resumida da Dotações ("3", "2 (2025)"); sem a coluna na Dotações, fica como a mestra escreve.
+        // Portaria na forma resumida da Dotações ("3", "2 (2025)"); sem ela, so o numero lido do texto da mestra.
         var resumidas = new PortariasResumidas(Portarias(), Apelidos());
-        if (resumidas.Vazio)
-        {
-            return (obras, medicoes);
-        }
-
         return ([.. obras.Select(o => o with { Portaria = resumidas.Resumir(o.Portaria) })],
             [.. medicoes.Select(m => m with { Portaria = resumidas.Resumir(m.Portaria) })]);
     }

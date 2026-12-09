@@ -27,23 +27,27 @@ public class PortariasResumidasTests
         Assert.Equal(esperado, new PortariasResumidas(Portarias).Resumir(texto));
 
     [Theory]
-    [InlineData("PORTARIA 2")] // duas portarias 2 e sem ano: nao adivinha
-    [InlineData("Portaria 6")] // sem resumida na Dotações
-    [InlineData("SEM PORTARIA - 96 Quadras")]
-    [InlineData("Portaria 9")]
-    public void Sem_resposta_unica_fica_como_veio(string texto) =>
-        Assert.Equal(texto, new PortariasResumidas(Portarias).Resumir(texto));
+    [InlineData("PORTARIA 2", "2")] // duas portarias 2 e sem ano: nao adivinha o ano, fica o numero
+    [InlineData("Portaria 6", "6")] // sem resumida na Dotações
+    [InlineData("PORTARIA CONJUNTA EX/OUTRA Nº 09 (2019)", "9")] // a Dotações nao tem
+    [InlineData("SEM PORTARIA - 96 Quadras", "SEM PORTARIA - 96 Quadras")] // sem numero de portaria: como veio
+    public void Sem_resposta_da_Dotacoes_fica_so_o_numero(string texto, string esperado) =>
+        Assert.Equal(esperado, new PortariasResumidas(Portarias).Resumir(texto));
 
     [Fact]
-    public void Apelido_do_usuario_vale_antes_e_sem_resumida_nada_muda()
+    public void Apelido_do_usuario_vale_antes_e_sem_Dotacoes_relida_fica_o_numero()
     {
         var apelidos = new Dictionary<string, string> { ["P2 CEU"] = "Portaria 2 (2024)" };
         Assert.Equal("2 (2024)", new PortariasResumidas(Portarias, apelidos).Resumir("P2 CEU"));
         Assert.Null(new PortariasResumidas(Portarias).Resumir(null));
 
-        var antiga = new PortariasResumidas([new PortariaBase(1, "Portaria 3", 3, null)]);
-        Assert.True(antiga.Vazio);
-        Assert.Equal("PORTARIA CONJUNTA EX Nº 03 (2021)", antiga.Resumir("PORTARIA CONJUNTA EX Nº 03 (2021)"));
+        // Dotações antiga (sem a coluna resumida) ou base vazia: o texto completo da mestra nunca sai no relatorio.
+        foreach (var antiga in new[] { new PortariasResumidas([new PortariaBase(1, "Portaria 3", 3, null)]), new PortariasResumidas([]) })
+        {
+            Assert.True(antiga.Vazio);
+            Assert.Equal("3", antiga.Resumir("PORTARIA CONJUNTA EX/OUTRA Nº 03 (2021)"));
+            Assert.Equal("3", antiga.Resumir("3"));
+        }
     }
 
     [Theory]

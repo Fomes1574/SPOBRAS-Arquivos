@@ -182,6 +182,10 @@ public class RelatorioMedicoesTests : IDisposable
         var tudo = Montar();
         Assert.Equal("2 contratos · 3 escolas", tudo.Subtitulo);
         Assert.DoesNotContain(tudo.Identificacao, c => c.Rotulo == "Data da OS"); // datas diferentes: nao aparece
+        // Varios contratos: termino, status e prazo sao do contrato e ficam so na tabela, mesmo quando iguais.
+        var vigentes = RelatorioMedicoes.Montar(MedicoesFicticias.Obras.Select(o => o with { StatusContrato = "VIGENTE" }).ToArray(),
+            MedicoesFicticias.Medicoes, new FiltroMedicoes { Contratada = MedicoesFicticias.Contratada }, MedicoesFicticias.Hoje);
+        Assert.Equal(["Contratada", "Contratos", "Escolas", "Portarias"], vigentes.Identificacao.Select(c => c.Rotulo));
     }
 
     [Theory]
@@ -223,9 +227,12 @@ public class RelatorioMedicoesTests : IDisposable
         repo.GravarMestra(new MestraImportada(obras, medicoes, [], new Dictionary<long, string?>(), []),
             new FonteInfo { Id = Fontes.Mestra, Nome = "mestra", Versao = 1, Estado = EstadoFonte.Atualizada });
 
-        // Sem a Dotações nova, o texto fica como a mestra escreve.
-        Assert.Equal("PORTARIA CONJUNTA EX Nº 03 (2021)", repo.RelatorioDeMedicoes(new() { Contratada = MedicoesFicticias.Contratada }, MedicoesFicticias.Hoje)
-            .Situacao.Single(s => s.Escola == "EMEF Alfa").Portaria);
+        // Sem a Dotações nova (o caso do usuario antes de reler), fica so o numero: o texto completo nunca sai.
+        var semDotacoes = repo.RelatorioDeMedicoes(new() { Contratada = MedicoesFicticias.Contratada }, MedicoesFicticias.Hoje);
+        Assert.Equal("3", semDotacoes.Situacao.Single(s => s.Escola == "EMEF Alfa").Portaria);
+        Assert.Equal("2", semDotacoes.Situacao.Single(s => s.Escola == "CEI Gama").Portaria);
+        Assert.Equal("2 e 3", semDotacoes.Identificacao.Single(c => c.Rotulo == "Portarias").Valor);
+        Assert.DoesNotContain(semDotacoes.Historico, l => l.Portaria.Contains("PORTARIA", StringComparison.OrdinalIgnoreCase));
 
         repo.GravarDotacoes(ImportadorDotacoes.Importar(BaseSintetica.DotacoesComPortariaResumida()),
             new FonteInfo { Id = Fontes.Dotacoes, Nome = "dotacoes", Versao = 1, Estado = EstadoFonte.Atualizada });

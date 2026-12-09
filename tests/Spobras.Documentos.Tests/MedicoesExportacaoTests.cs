@@ -47,10 +47,10 @@ public sealed class MedicoesExportacaoTests : IDisposable
         string texto = Texto(pdf);
         foreach (string esperado in new[]
                  {
-                     "Relatório de medições", "IDENTIFICAÇÃO", "EXECUÇÃO FINANCEIRA", "CONTRATO", "HISTÓRICO DE MEDIÇÕES",
+                     "Relatório de medições", "IDENTIFICAÇÃO", "EXECUÇÃO FINANCEIRA", "CONTRATO", "MEDIÇÕES",
                      "VALOR TOTAL", "SALDO A PAGAR", "% PAGO", "EM TRÂMITE", "Valor P0", "Aditado", "adit %", "Saldo a pagar", "Em trâmite",
                      "1.570.929,90", "31,07%", "883.474,50", "708.004,50", "175.470,00", "99.470,00", "Análise fiscal", "0003C",
-                     "Portaria 3 · Lote 12", "Página 1 de 1", "08/12/2026",
+                     "010/EX/2024", "Portaria 3", "Lote 12", "Página 1 de 1", "08/12/2026",
                  })
         {
             Assert.Contains(esperado, texto);
@@ -118,14 +118,42 @@ public sealed class MedicoesExportacaoTests : IDisposable
         using var doc = PdfDocument.Open(pdf);
         Assert.True(doc.NumberOfPages >= 3);
         var ultima = string.Join(" ", doc.GetPage(doc.NumberOfPages).GetWords().Select(w => w.Text));
-        Assert.Contains("HISTÓRICO DE MEDIÇÕES", ultima); // so o titulo da secao, sem "(continuação)"
+        Assert.Contains("MEDIÇÕES", ultima); // so o titulo da secao, sem "(continuação)"
         Assert.DoesNotContain("CONTINUAÇÃO", ultima);
         Assert.Contains("Total", ultima);
         Assert.Contains("70.000,00", ultima);
         Assert.Contains($"Página {doc.NumberOfPages} de {doc.NumberOfPages}", ultima);
         Assert.DoesNotContain("Total", string.Join(" ", doc.GetPage(2).GetWords().Select(w => w.Text)).Replace("Total pago", ""));
 
-        // Nada passa da margem direita (nomes longos sao cortados com reticencias).
+        // Nome longo sai inteiro (quebra em linhas, nunca reticencias) e nada passa da margem direita.
+        string texto = Texto(pdf);
+        Assert.DoesNotContain("…", texto);
+        Assert.All(longo.Split(' '), palavra => Assert.Contains(palavra, texto));
+        Assert.All(doc.GetPages().SelectMany(p => p.Letters), l => Assert.True(l.BoundingBox.Right <= 841.89 - 29));
+    }
+
+    [Fact]
+    public void Varios_contratos_com_nomes_longos_saem_inteiros_e_sem_dados_de_contrato_na_identificacao()
+    {
+        string[] nomes =
+        [
+            "EMEF - Professora Exemplo de Nome Comprido da Silveira Bueno, Profª", "EMEI - Sebastião Exemplo Sanches Martines, Prof",
+            "EMEF - Marechal Exemplo Mascarenhas de Moraes",
+        ];
+        var obras = nomes.Select((n, i) => MedicoesFicticias.Obra(i + 1, $"0{i + 3}0/EX/2026", n, "3", "LOTE 12", 2_000_000m, 0m, 5_000m,
+            new(2026, 5, 1), new(2027, 2, 7), "VIGENTE")).ToArray();
+        string pdf = Pdf(Relatorio(obras: obras, medicoes: []), "nomes-longos.pdf");
+        string texto = Texto(pdf);
+        Assert.DoesNotContain("…", texto);
+        Assert.All(nomes.SelectMany(n => n.Split(' ')), palavra => Assert.Contains(palavra, texto));
+        // contrato, portaria e lote um embaixo do outro, nada lado a lado
+        Assert.Contains("Portaria 3", texto);
+        Assert.Contains("Lote 12", texto);
+        Assert.DoesNotContain("Portaria 3 ·", texto);
+        Assert.DoesNotContain("STATUS DO CONTRATO", texto); // 3 contratos: o status fica so na tabela
+        Assert.DoesNotContain("TÉRMINO", texto);
+        Assert.Contains("VIGENTE", texto); // status na tabela
+        using var doc = PdfDocument.Open(pdf);
         Assert.All(doc.GetPages().SelectMany(p => p.Letters), l => Assert.True(l.BoundingBox.Right <= 841.89 - 29));
     }
 
@@ -178,7 +206,7 @@ public sealed class MedicoesExportacaoTests : IDisposable
         Assert.Equal("SUM(K5:K7)", celulas["K8"].CellFormula!.Text);
 
         // Historico
-        Assert.Equal("Histórico de medições", TextoDe("A10"));
+        Assert.Equal("Medições", TextoDe("A10"));
         Assert.Equal("Valor da medição", TextoDe("I11"));
         Assert.Equal("0003C", TextoDe("E18"));
         Assert.Equal(CellValues.InlineString, celulas["E18"].DataType!.Value);

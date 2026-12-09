@@ -205,7 +205,7 @@ public sealed partial class MedicoesVm : ObservableObject
                 {
                     var s = escolas[i];
                     bool primeira = i == 0;
-                    string detalhe = string.Join(" · ", new[] { s.Portaria.Length > 0 ? "Portaria " + s.Portaria : "", Lote(s.Lote) }.Where(p => p.Length > 0));
+                    string detalhe = string.Join("\n", new[] { s.Portaria.Length > 0 ? "Portaria " + s.Portaria : "", Lote(s.Lote) }.Where(p => p.Length > 0));
                     Situacao.Add(new(primeira ? s.Contrato : "", primeira ? detalhe : "", s.Escola, GeradorMedicoesPdf.Reais(s.Original),
                         GeradorMedicoesPdf.Reais(s.Aditivo), GeradorMedicoesPdf.Percentual(s.PercentualAditado), GeradorMedicoesPdf.Reais(s.Contratado),
                         GeradorMedicoesPdf.Reais(s.Pago), GeradorMedicoesPdf.Reais(s.Saldo), GeradorMedicoesPdf.Reais(s.Tramite),
