@@ -407,7 +407,7 @@ public class TelasDeVerdadeTests
             baseDados.VendoMedicoes = true;
             Assert.NotEmpty(baseDados.Medicoes.Contratadas);
             baseDados.Medicoes.Contratada = baseDados.Medicoes.Contratadas[0];
-            Assert.True(baseDados.Medicoes.TemRelatorio);
+            Esperar(() => baseDados.Medicoes.TemRelatorio && !baseDados.Medicoes.Calculando);
             Fotografar(janela, saida, "39c-base-medicoes");
             // Cronograma: "Adicionar contrato" com resultados visiveis (contratos e grupos em licitacao) e o grupo incluido
             principal.Navegar(CronogramaVm.Modulo);

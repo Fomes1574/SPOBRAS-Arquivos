@@ -221,9 +221,21 @@ public sealed record RelatorioMedicoes(
         var porContrato = todas.GroupBy(m => m.Contrato.Trim(), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
 
+        // Indices montados uma vez: medicoes por contrato + escola (nome sem acento calculado uma vez por medicao) e os
+        // filtros ja normalizados. Antes, cada escola percorria todas as medicoes do contrato tirando acentos de novo.
+        var porObra = todas.GroupBy(m => (m.Contrato.Trim().ToUpperInvariant(), Chave(m.Empreendimento)))
+            .ToDictionary(g => g.Key, g => g.ToList());
+        var escolas = Conjunto(filtro.Escola);
+        var contratosFiltro = Conjunto(filtro.Contrato);
+        var portarias = Conjunto(filtro.Portaria);
+        var statusFiltro = Conjunto(filtro.Status);
+        // Poucos status distintos se repetem em milhares de medicoes: normaliza cada um uma vez.
+        var statusLido = new Dictionary<string, (bool Paga, string Exibido)>();
+        var contratoLido = new Dictionary<string, SituacaoContrato>();
+
         var escolhidas = daContratada
             .Where(o => MedicoesEmTramite.Situacao(o, porContrato.GetValueOrDefault(o.Contrato.Trim()) ?? []) != SituacaoContrato.Ignorado)
-            .Where(o => Contem(filtro.Escola, o.Empreendimento) && Contem(filtro.Contrato, o.Contrato) && Contem(filtro.Portaria, o.Portaria))
+            .Where(o => Contem(escolas, o.Empreendimento) && Contem(contratosFiltro, o.Contrato) && Contem(portarias, o.Portaria))
             .ToList();
 
         var historico = new List<LinhaMedicao>();
@@ -234,15 +246,23 @@ public sealed record RelatorioMedicoes(
             bool andamento = MedicoesEmTramite.Situacao(obra, doContrato) is not (SituacaoContrato.Concluido or SituacaoContrato.Ignorado);
             var (prazo, vencido) = Prazo(obra.Termino, obra.StatusContrato, hoje);
             int antes = historico.Count;
-            foreach (var m in doContrato.Where(m => Chave(m.Empreendimento) == Chave(obra.Empreendimento)))
+            foreach (var m in porObra.GetValueOrDefault((obra.Contrato.Trim().ToUpperInvariant(), Chave(obra.Empreendimento))) ?? [])
             {
-                if (MedicoesEmTramite.Classificar(m.StatusContrato) == SituacaoContrato.Ignorado) continue;
-                bool paga = Chave(m.Status) == PagamentoEfetuado;
+                string statusContrato = m.StatusContrato ?? "";
+                if (!contratoLido.TryGetValue(statusContrato, out var situacaoMedicao))
+                {
+                    contratoLido[statusContrato] = situacaoMedicao = MedicoesEmTramite.Classificar(m.StatusContrato);
+                }
+
+                if (situacaoMedicao == SituacaoContrato.Ignorado) continue;
+                string bruto = m.Status ?? "";
+                if (!statusLido.TryGetValue(bruto, out var lido)) statusLido[bruto] = lido = (Chave(m.Status) == PagamentoEfetuado, StatusExibido(m.Status));
+                bool paga = lido.Paga;
                 if (!paga && !andamento) continue;
                 if (filtro.Recorte == RecorteMedicoes.Pagas && !paga) continue;
                 if (filtro.Recorte == RecorteMedicoes.EmTramite && paga) continue;
-                string status = StatusExibido(m.Status);
-                if (!Contem(filtro.Status, status)) continue;
+                string status = lido.Exibido;
+                if (!Contem(statusFiltro, status)) continue;
                 var data = m.Inicio ?? m.Fim;
                 if (filtro.De is { } de && (data is null || data < de)) continue;
                 if (filtro.Ate is { } ate && (data is null || data > ate)) continue;
@@ -282,6 +302,9 @@ public sealed record RelatorioMedicoes(
         return new RelatorioMedicoes(nome, filtro, hoje, historico, situacao, contratos);
     }
 
-    private static bool Contem(IReadOnlyList<string> escolhidos, string? valor) =>
-        escolhidos.Count == 0 || escolhidos.Any(e => Chave(e) == Chave(valor));
+    private static HashSet<string>? Conjunto(IReadOnlyList<string> escolhidos) =>
+        escolhidos.Count == 0 ? null : [.. escolhidos.Select(e => Chave(e))];
+
+    /// <summary>Sem escolha (null), tudo entra.</summary>
+    private static bool Contem(HashSet<string>? escolhidos, string? valor) => escolhidos is null || escolhidos.Contains(Chave(valor));
 }

@@ -236,7 +236,13 @@ public sealed partial class BaseVm : TelaVm
         _valorFiltrado = CamposDeValor.First(c => c.Campo == CampoValor.SaldoAPagar);
         Licitacao = new PrevistasVm(@base, BaseDeObras.EmLicitacao, apoio) { Logo = () => Logo?.Invoke(), AoAbrirOutra = IrPara };
         ALicitar = new PrevistasVm(@base, BaseDeObras.ALicitar, apoio) { Logo = () => Logo?.Invoke(), AoAbrirOutra = IrPara };
-        Medicoes = new MedicoesVm(@base, () => _fontes.Fontes().FirstOrDefault(f => f.Id == Fontes.Mestra), apoio) { Logo = () => Logo?.Invoke() };
+        // Na tela de verdade a aba Medicoes calcula em segundo plano e espera o usuario terminar de clicar; nos testes de VM
+        // (interface direta) tudo acontece na hora.
+        bool naTela = @interface is not InterfaceDireta;
+        Medicoes = new MedicoesVm(@base, () => _fontes.Fontes().FirstOrDefault(f => f.Id == Fontes.Mestra), apoio)
+        {
+            Logo = () => Logo?.Invoke(), EmSegundoPlano = naTela, Espera = naTela ? TimeSpan.FromMilliseconds(250) : TimeSpan.Zero,
+        };
         fontes.Mudou += () => _interface.Executar(() =>
         {
             Buscar(); // a fonte foi relida: reaplica os filtros ativos

@@ -5,7 +5,7 @@
 - **Problema (PDF real do usuário, analisado só fora do repositório):** portaria completa no topo, na tabela e nas medições; "Status do contrato" na Identificação com 4 contratos; portaria e lote cortados com "…" na célula do contrato; nomes de escola cortados. Os testes usavam portaria sintética igual à da Dotações e não pegaram o caso da Dotações ainda não relida.
 - **Corrigido:** portaria sempre curta (sem a Dotações relida, o número lido do texto); com mais de um contrato, Identificação sem dados de contrato; contrato, portaria e lote um embaixo do outro; nada de "…" no PDF (quebra em linhas e a linha cresce); "Histórico de medições" virou "Medições" (PDF, Excel e tela); prévia também quebra o texto.
 - **Testes novos:** portaria no formato da mestra sem Dotações relida, vários contratos com nomes longos (sem "…", sem passar da margem), Identificação sem status com contratos iguais.
-- **Desempenho:** revisão feita; travamento vem da prévia (cálculo na tela, tabelas refeitas linha por linha e sem virtualização). Plano em [`PLANO_MEDICOES_DESEMPENHO.md`](PLANO_MEDICOES_DESEMPENHO.md), aguardando o usuário.
+- **Desempenho (implementado com o aval do usuário):** cálculo em segundo plano com "Atualizando…", espera de 250 ms entre cliques, listas da prévia trocadas de uma vez, tabela de Medições virtual com rolagem própria e `Montar` indexado (cerca de 4 vezes mais rápido). Teste de peso com 4.800 medições. **Conferir no PC:** filtrar a contratada real sem a janela parar; a rolagem da tabela de Medições é dela (role a página até ela e depois dentro dela). Detalhes em `ARQUITETURA.md` 13.8; o plano foi apagado.
 
 ## Relatório de medições, versão 2 (09/12/2026)
 

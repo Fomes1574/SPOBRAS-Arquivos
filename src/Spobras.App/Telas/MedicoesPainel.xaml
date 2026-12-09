@@ -178,10 +178,14 @@
             <Grid>
                 <TextBlock Text="{Binding Aviso}" Style="{StaticResource Texto2}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
                            TextWrapping="Wrap" Margin="20" Visibility="{Binding TemRelatorio, Converter={StaticResource VisivelSeNao}}" />
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="{Binding TemRelatorio, Converter={StaticResource Visivel}}">
+                <ScrollViewer x:Name="RolagemPrevia" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="{Binding TemRelatorio, Converter={StaticResource Visivel}}">
                     <StackPanel>
                         <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding Leitura}" Style="{StaticResource Texto2}" FontSize="13" VerticalAlignment="Top" />
+                            <StackPanel DockPanel.Dock="Right">
+                                <TextBlock Text="{Binding Leitura}" Style="{StaticResource Texto2}" FontSize="13" HorizontalAlignment="Right" />
+                                <TextBlock Text="Atualizando…" Foreground="{StaticResource Laranja}" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right"
+                                           Margin="0,4,0,0" Visibility="{Binding Calculando, Converter={StaticResource Visivel}}" />
+                            </StackPanel>
                             <StackPanel>
                                 <TextBlock Text="{Binding Titulo}" FontSize="20" FontWeight="Bold" Foreground="#17365D" TextWrapping="Wrap" />
                                 <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto2}" Margin="0,2,0,0" TextWrapping="Wrap" />
@@ -277,8 +281,13 @@
                         <TextBlock Text="Medições" Style="{StaticResource Secao}" />
                         <TextBlock Text="Nenhuma medição com esses filtros." Style="{StaticResource Texto2}" HorizontalAlignment="Center" Margin="0,8"
                                    Visibility="{Binding TemHistorico, Converter={StaticResource VisivelSeNao}}" />
+                        <!-- Rolagem propria e virtual: so as linhas visiveis existem (centenas de medicoes nao travam os filtros). -->
                         <DataGrid Style="{StaticResource Tabela}" ItemsSource="{Binding Historico}" AutomationProperties.Name="Medições"
-                                  Visibility="{Binding TemHistorico, Converter={StaticResource Visivel}}">
+                                  Visibility="{Binding TemHistorico, Converter={StaticResource Visivel}}"
+                                  MaxHeight="{Binding ViewportHeight, ElementName=RolagemPrevia}"
+                                  ScrollViewer.VerticalScrollBarVisibility="Auto" EnableRowVirtualization="True"
+                                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                  VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Portaria" Binding="{Binding Portaria}" ElementStyle="{StaticResource Centro}" Width="0.6*" />
                                 <DataGridTextColumn Header="Contrato" Binding="{Binding Contrato}" ElementStyle="{StaticResource Centro}" Width="*" />

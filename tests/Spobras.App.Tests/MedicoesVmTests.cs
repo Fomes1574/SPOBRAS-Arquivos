@@ -78,6 +78,50 @@ public class MedicoesVmTests : ComApp
     }
 
     [Fact]
+    public async Task Filtro_troca_cada_lista_da_previa_de_uma_vez()
+    {
+        var tela = await Abrir();
+        tela.VendoMedicoes = true;
+        var m = tela.Medicoes;
+        m.Contratada = m.Contratadas[0];
+        var avisos = new List<string?>();
+        m.PropertyChanged += (_, e) => avisos.Add(e.PropertyName);
+
+        m.Recorte = RecorteMedicoes.Pagas;
+        Assert.Equal(1, avisos.Count(n => n == nameof(MedicoesVm.Historico)));
+        Assert.Equal(1, avisos.Count(n => n == nameof(MedicoesVm.Situacao)));
+        Assert.Equal(1, avisos.Count(n => n == nameof(MedicoesVm.Indicadores)));
+    }
+
+    [Fact]
+    public async Task Em_segundo_plano_cliques_seguidos_remontam_uma_vez_com_o_ultimo_filtro()
+    {
+        await Fontes.DefinirAsync(Spobras.Core.Base.Fontes.Mestra, GravarMestra());
+        var m = new MedicoesVm(Base, () => null) { EmSegundoPlano = true, Espera = TimeSpan.FromMilliseconds(80) };
+        m.Carregar();
+        Assert.NotEmpty(m.Contratadas);
+        m.Contratada = m.Contratadas[0];
+        Assert.True(m.Calculando);
+        await m.Pronto;
+        Assert.False(m.Calculando);
+        Assert.True(m.TemRelatorio);
+        Assert.NotEmpty(m.Escolas);
+        int todas = m.Historico.Count(l => !l.Total);
+
+        var avisos = new List<string?>();
+        m.PropertyChanged += (_, e) => avisos.Add(e.PropertyName);
+        m.Recorte = RecorteMedicoes.EmTramite;
+        m.Recorte = RecorteMedicoes.Todas;
+        m.Recorte = RecorteMedicoes.Pagas;
+        await m.Pronto;
+
+        Assert.Equal(1, avisos.Count(n => n == nameof(MedicoesVm.Historico))); // tres cliques, uma remontagem
+        Assert.All(m.Historico.Where(l => !l.Total), l => Assert.True(l.Paga));
+        Assert.True(m.Historico.Count(l => !l.Total) < todas);
+        Assert.Equal(RecorteMedicoes.Pagas, m.Relatorio!.Filtro.Recorte);
+    }
+
+    [Fact]
     public async Task Gera_pdf_e_excel_na_pasta_da_base()
     {
         var tela = await Abrir();

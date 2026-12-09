@@ -161,3 +161,5 @@ Vou registrar o plano de SharePoint, alertas e modelos e detalhar a prioridade d
 
 ### 2026-12-09 · Claude · claude/nifty-rubin-qdzzjg
 - **Fiz:** correções do relatório de medições pelo PDF real do usuário: portaria sempre curta (`PortariasResumidas` cai no número), Identificação sem dados de contrato com vários contratos, célula do contrato em três linhas, PDF sem reticências (`Ajustar`/`Quebrar`, altura de linha calculada), seção "Medições". Plano `PLANO_MEDICOES_DESEMPENHO.md` (não implementado).
+- **Fiz (desempenho):** `MedicoesVm` em segundo plano (`EmSegundoPlano`, `Espera`, `Pronto`, `Calculando`), listas da prévia como `IReadOnlyList` trocadas inteiras, tabela de Medições virtual, `RelatorioMedicoes.Montar` indexado. Plano apagado; ARQUITETURA 13.8.
+- **Cuidado:** testes de VM criados pelo `BaseVm` com `InterfaceDireta` continuam síncronos; para testar o modo da tela, crie `MedicoesVm` com `EmSegundoPlano = true` e espere `Pronto`.
