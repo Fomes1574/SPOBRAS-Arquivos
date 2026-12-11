@@ -17,6 +17,6 @@
     <PackageVersion Include="bblanchon.PDFium.Linux" Version="152.0.7961" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
-    <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="10.0.5" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
   </ItemGroup>
 </Project>
