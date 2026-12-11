@@ -111,6 +111,13 @@ public class EditorTopicosTests
             editor.CaretPosition = vazio.ContentStart;
             Assert.True(EditorTopicos.Tecla(editor, Key.Enter, ModifierKeys.None));
             Assert.IsType<Paragraph>(editor.Document.Blocks.LastBlock);
+
+            // Shift+Enter dentro do topico: linha nova sem marcador.
+            editor.Document = EditorRico.Documento("<ul><li>Um</li></ul>");
+            editor.CaretPosition = editor.Document.Blocks.OfType<List>().Single().ListItems.First().Blocks.OfType<Paragraph>().Single().ContentEnd;
+            Assert.True(EditorTopicos.Tecla(editor, Key.Enter, ModifierKeys.Shift));
+            editor.CaretPosition.InsertTextInRun("Solto");
+            Assert.Equal("<ul><li>Um</li></ul><p>Solto</p>", EditorRico.Html(editor.Document));
         });
     }
 

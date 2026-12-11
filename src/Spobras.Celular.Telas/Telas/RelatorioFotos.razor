@@ -25,6 +25,8 @@
     {
         <Aviso Tipo="ok">@_avisoLegenda</Aviso>
     }
+    @if (!App.Rascunho.Simplificado)
+    {
     <div class="secao-modo" role="radiogroup" aria-label="O que vai embaixo de cada foto">
         <div class="titulo-modo">O que vai embaixo de cada foto</div>
         <button class="modo @(ComDescricao ? "" : "on")" role="radio" aria-checked="@(ComDescricao ? "false" : "true")" @onclick="() => TrocarModo(ModoLegenda.LegendaCurta)">
@@ -34,9 +36,10 @@
             <span class="radio"></span><DesenhoPagina Fotos="4" /><span class="txt"><b>Legenda e descrição do serviço</b><span>Até 4 fotos por página: o texto ocupa mais espaço</span></span>
         </button>
     </div>
+    }
     @if (App.Rascunho.DescricoesGuardadas > 0)
     {
-        <Aviso Tipo="atencao">@Formato.Plural(App.Rascunho.DescricoesGuardadas, "foto tem", "fotos têm") descrição guardada. Com “Só legenda” ela não sai no relatório, mas continua aqui.</Aviso>
+        <Aviso Tipo="atencao">@Formato.Plural(App.Rascunho.DescricoesGuardadas, "foto tem", "fotos têm") descrição guardada. @(App.Rascunho.Simplificado ? "No Relatório Simplificado" : "Com “Só legenda”") ela não sai no relatório, mas continua aqui.</Aviso>
     }
     <div class="linha-btns" style="margin-bottom:10px;flex-wrap:wrap">
         <button class="btn linha pequeno" @onclick="DaGaleria">Da galeria</button>
@@ -458,7 +461,7 @@
     private string _descricao = "";
     private int _rodadaLote;
 
-    private bool ComDescricao => App.Rascunho.Dados.Modo == ModoLegenda.DescricaoServico;
+    private bool ComDescricao => App.Rascunho.Opcoes().ModoEfetivo == ModoLegenda.DescricaoServico;
 
     private void TrocarModo(ModoLegenda modo) => App.Rascunho.TrocarModo(modo);
 

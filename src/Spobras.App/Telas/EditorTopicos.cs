@@ -313,6 +313,34 @@ public static class EditorTopicos
             return true;
         }
 
+        // Shift+Enter: linha nova sem marcador (um paragrafo; no papel nao existe quebra dentro do paragrafo).
+        if (tecla == Key.Enter && mod == ModifierKeys.Shift)
+        {
+            editor.BeginChange();
+            try
+            {
+                editor.Selection.Text = "";
+                var novo = editor.CaretPosition.InsertParagraphBreak();
+                editor.CaretPosition = novo;
+                if (ParagrafoDo(novo) is { } solto)
+                {
+                    var todas = Linhas(editor.Document);
+                    int k = todas.FindIndex(l => l.Paragrafo == solto);
+                    if (k >= 0 && todas[k].Tipo != TipoDeBloco.Paragrafo)
+                    {
+                        todas[k] = todas[k] with { Tipo = TipoDeBloco.Paragrafo };
+                        Remontar(editor, todas, solto, 0);
+                    }
+                }
+            }
+            finally
+            {
+                editor.EndChange();
+            }
+
+            return true;
+        }
+
         if (!editor.Selection.IsEmpty || mod != ModifierKeys.None || ParagrafoDo(editor.CaretPosition) is not { } p)
         {
             return false;

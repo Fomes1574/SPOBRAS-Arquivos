@@ -417,7 +417,7 @@ async function texto(page, seletor, contem) {
     await page.getByRole('button', { name: /Espaço para assinaturas no fim/ }).click(); await page.waitForTimeout(300);
     // ---- Modelo com ficha, itens e ordenar (27/11/2026) ----
     await ir(page, urlPronto, 'relatorio');
-    await page.getByRole('radio', { name: 'Ficha da obra + fotos', exact: true }).click();
+    await page.getByRole('radio', { name: 'Ficha de Obra', exact: true }).click();
     await page.getByText('Campos extras da ficha', { exact: true }).waitFor();
     const obs = page.getByLabel('Observações da vistoria', { exact: true });
     if (await obs.count() !== 1) problemas.push(`${w}x${h} ficha sem o editor das observações`);
@@ -432,6 +432,50 @@ async function texto(page, seletor, contem) {
     await page.waitForTimeout(700);
     if (await page.locator('.texto-editor b').count() === 0) problemas.push(`${w}x${h} o negrito do editor nao aplicou`);
     await foto(page, '18-rel-ficha-dados', w, h, salvar);
+    // ---- Colar mensagem com marcadores: vira titulo e topicos; o primeiro desfazer volta ao texto como veio (11/12/2026) ----
+    const antesDeColar = await page.locator('.texto-editor').innerHTML();
+    await obs.click(); await page.keyboard.press('Control+End');
+    await page.locator('.texto-editor').evaluate(ed => {
+      const dt = new DataTransfer();
+      dt.setData('text/plain', 'Serviços da semana:\r\n- Limpeza das calhas;\r\n- Troca de lâmpadas;\r\n- Pintura do muro;');
+      ed.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    });
+    await page.waitForTimeout(500);
+    if (await page.locator('.texto-editor li').count() !== 3) problemas.push(`${w}x${h} colar com marcadores nao virou 3 topicos: ${await page.locator('.texto-editor').innerHTML()}`);
+    if (await page.locator('.texto-editor p b', { hasText: 'Serviços da semana:' }).count() !== 1) problemas.push(`${w}x${h} colar nao pos o titulo em negrito`);
+    await foto(page, '18b-rel-colar-topicos', w, h, salvar);
+    await page.locator('.barra-editor button[aria-label="Desfazer"]').click(); await page.waitForTimeout(300);
+    if (await page.locator('.texto-editor li').count() !== 0 || await page.locator('.texto-editor p', { hasText: '- Limpeza das calhas;' }).count() !== 1)
+      problemas.push(`${w}x${h} o primeiro desfazer nao voltou ao texto como veio: ${await page.locator('.texto-editor').innerHTML()}`);
+    await page.locator('.barra-editor button[aria-label="Desfazer"]').click(); await page.waitForTimeout(300);
+    if (await page.locator('.texto-editor').innerHTML() !== antesDeColar) problemas.push(`${w}x${h} o segundo desfazer nao tirou a colagem`);
+    // topicos ligam em todas as linhas escolhidas e desligam em todas
+    await page.locator('.texto-editor').evaluate(ed => { ed.innerHTML = '<p>Um</p><p>Dois</p>'; });
+    await obs.click(); await page.keyboard.press('Control+A');
+    await page.locator('.barra-editor button[aria-label="Tópicos"]').click(); await page.waitForTimeout(200);
+    if (await page.locator('.texto-editor li').count() !== 2) problemas.push(`${w}x${h} topicos nao ligaram nas duas linhas`);
+    await page.keyboard.press('Control+A');
+    await page.locator('.barra-editor button[aria-label="Tópicos"]').click(); await page.waitForTimeout(200);
+    if (await page.locator('.texto-editor li').count() !== 0) problemas.push(`${w}x${h} topicos nao desligaram nas duas linhas`);
+    await page.locator('.barra-editor button[aria-label="Desfazer"]').click();
+    await page.locator('.barra-editor button[aria-label="Desfazer"]').click();
+    await page.locator('.barra-editor button[aria-label="Desfazer"]').click(); await page.waitForTimeout(500);
+    // ---- Relatorio Simplificado com periodo ----
+    await page.getByRole('radio', { name: 'Relatório Simplificado', exact: true }).click();
+    await page.getByRole('radio', { name: 'Período', exact: true }).click();
+    await page.getByLabel('De', { exact: true }).fill('07/11/2026');
+    await page.getByLabel('Até', { exact: true }).fill('12/11/2026');
+    await page.getByLabel('Até', { exact: true }).blur(); await page.waitForTimeout(400);
+    await foto(page, '18c-rel-simplificado-periodo', w, h, salvar);
+    await ir(page, urlPronto, 'relatorio/conferir'); await page.waitForTimeout(800);
+    await page.getByText('Fotos na 1ª página', { exact: true }).waitFor();
+    await page.getByRole('radio', { name: 'Nenhuma', exact: true }).click(); await page.waitForTimeout(500);
+    await foto(page, '18d-rel-simplificado-conferir', w, h, salvar);
+    await page.getByRole('radio', { name: '4', exact: true }).click(); await page.waitForTimeout(300);
+    await ir(page, urlPronto, 'relatorio');
+    await page.getByRole('radio', { name: 'Data', exact: true }).click();
+    await page.getByRole('radio', { name: 'Ficha de Obra', exact: true }).click();
+    await page.getByText('Campos extras da ficha', { exact: true }).waitFor();
     await ir(page, urlPronto, 'relatorio/fotos');
     await page.getByRole('button', { name: 'Itens', exact: true }).click();
     await page.getByRole('button', { name: '+ Novo item', exact: true }).waitFor();
@@ -487,7 +531,7 @@ async function texto(page, seletor, contem) {
     if (!(await page.locator('.previa-pagina svg').first().textContent()).includes('Relatório de Vistoria')) problemas.push(`${w}x${h} a previa da ficha nao mostra o titulo`);
     await foto(page, '18e-rel-ficha-conferir', w, h, salvar);
     await ir(page, urlPronto, 'relatorio');
-    await page.getByRole('radio', { name: 'Relatório fotográfico', exact: true }).click();
+    await page.getByRole('radio', { name: 'Relatório Fotográfico', exact: true }).click();
     await page.waitForTimeout(400);
     await ir(page, urlPronto, 'relatorio/conferir'); await page.waitForTimeout(600);
 

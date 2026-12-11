@@ -30,6 +30,14 @@ public sealed partial class RascunhoRelatorio
     // ---- Modelo e texto ----
 
     public bool ComFicha => Dados.Tipo == TipoRelatorio.Ficha;
+    public bool Simplificado => Dados.Tipo == TipoRelatorio.Simplificado;
+
+    /// <summary>Limite da descricao do modelo (450 no Fotografico, 700 no Simplificado; a ficha nao tem).</summary>
+    public int? LimiteDoTexto => OpcoesRelatorio.MaximoDoTexto(Dados.Tipo);
+
+    /// <summary>Os itens da vistoria como topicos ("Nome · Local"), em HTML, para o botao "+ Itens" do editor.</summary>
+    public string ItensComoTopicos() => TextoRico.Html(Dados.Itens.Where(i => i.Nome.Trim().Length > 0)
+        .Select(i => new BlocoRico(TipoDeBloco.Topico, 0, [new TrechoRico(i.Local.Trim().Length > 0 ? $"{i.Nome.Trim()} · {i.Local.Trim()}" : i.Nome.Trim())])));
 
     public void TrocarTipo(TipoRelatorio tipo) => Alterar(d => d with { Tipo = tipo });
 
@@ -45,7 +53,7 @@ public sealed partial class RascunhoRelatorio
         Alterar(d => d with { Observacoes = limpo, Descricao = TextoRico.Plano(limpo) });
     }
 
-    public int CaracteresDaDescricao => TextoRico.Plano(Dados.Observacoes).Length;
+    public int CaracteresDaDescricao => TextoRico.Caracteres(Dados.Observacoes);
 
     // ---- Campos apagados de proposito ----
 

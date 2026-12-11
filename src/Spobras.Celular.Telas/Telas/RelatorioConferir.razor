@@ -17,21 +17,41 @@
     {
         <Aviso Tipo="atencao">@a</Aviso>
     }
-    <div class="titulo-modo">Fotos por página</div>
+    @{
+        var opcoes = App.Rascunho.Opcoes();
+        bool simplificado = opcoes.Tipo == TipoRelatorio.Simplificado;
+        var validas = simplificado ? OpcoesRelatorio.CapacidadesSimplificado : OpcoesRelatorio.CapacidadesDoModo(opcoes.Modo);
+    }
+    @if (simplificado)
+    {
+        <div class="titulo-modo">Fotos na 1ª página</div>
+        <div class="chips" role="radiogroup" aria-label="Fotos na primeira página">
+            @foreach (int n in OpcoesRelatorio.CapacidadesNaPrimeira)
+            {
+                bool marcada = opcoes.NaPrimeira == n;
+                <button class="chip @(marcada ? "on" : "")" role="radio" aria-checked="@(marcada ? "true" : "false")"
+                        @onclick="() => NaPrimeira(n)">@(n == 0 ? "Nenhuma" : n.ToString())</button>
+            }
+        </div>
+    }
+    <div class="titulo-modo">@(simplificado ? "Fotos nas outras páginas" : "Fotos por página")</div>
     <div class="chips" role="radiogroup" aria-label="Fotos por página">
-        @{
-            var opcoes = App.Rascunho.Opcoes();
-            var validas = OpcoesRelatorio.CapacidadesDoModo(opcoes.Modo);
-        }
-        @foreach (int n in OpcoesRelatorio.Capacidades)
+        @foreach (int n in simplificado ? OpcoesRelatorio.CapacidadesSimplificado : OpcoesRelatorio.Capacidades)
         {
             bool marcada = opcoes.Capacidade == n, pode = validas.Contains(n);
             <button class="chip @(marcada ? "on" : "") @(pode ? "" : "apagado")" role="radio" aria-checked="@(marcada ? "true" : "false")" aria-disabled="@(pode ? null : "true")"
                     @onclick="() => PorPagina(n)">@(marcada ? $"{n} por página" : n.ToString())</button>
         }
     </div>
-    <div class="resumo-modo">@(opcoes.Modo == ModoLegenda.DescricaoServico ? "Com legenda e descrição do serviço, cabem no máximo 4 por página." : "Só a legenda: até 6 por página (ou 8, menores).")
-        <a href="relatorio/fotos">Mudar no passo 2</a></div>
+    @if (simplificado)
+    {
+        <div class="resumo-modo">Relatório Simplificado: legenda e item embaixo de cada foto; cabeçalho e descrição só na 1ª página.</div>
+    }
+    else
+    {
+        <div class="resumo-modo">@(opcoes.Modo == ModoLegenda.DescricaoServico ? "Com legenda e descrição do serviço, cabem no máximo 4 por página." : "Só a legenda: até 6 por página (ou 8, menores).")
+            <a href="relatorio/fotos">Mudar no passo 2</a></div>
+    }
     @if (_plano is { } plano && plano.Paginas.Count > 0)
     {
         int i = Math.Clamp(_pagina, 0, plano.Paginas.Count - 1);
@@ -149,9 +169,17 @@
         Planejar();
     }
 
+    private void NaPrimeira(int n)
+    {
+        App.Rascunho.Alterar(d => d with { FotosNaPrimeira = n });
+        _pagina = 0;
+        Planejar();
+    }
+
     private void PorPagina(int n)
     {
-        if (!OpcoesRelatorio.CapacidadesDoModo(App.Rascunho.Dados.Modo).Contains(n))
+        var opcoes = App.Rascunho.Opcoes();
+        if (!(opcoes.Tipo == TipoRelatorio.Simplificado ? OpcoesRelatorio.CapacidadesSimplificado : OpcoesRelatorio.CapacidadesDoModo(App.Rascunho.Dados.Modo)).Contains(n))
         {
             return; // com descricao, 6 e 8 nao cabem
         }

@@ -61,11 +61,18 @@ public sealed record DadosRascunho
     public string Contratada { get; init; } = "";
     public string DataOs { get; init; } = "";
     public string Data { get; init; } = "";
+
+    /// <summary>Chave Data | Periodo: ligada, <see cref="Inicio"/> e o "De" e <see cref="Data"/> o "Ate".</summary>
+    public bool Periodo { get; init; }
+    public string Inicio { get; init; } = "";
     public string Fiscal { get; init; } = "";
     public string ProcessoSei { get; init; } = "";
     public string Objeto { get; init; } = "";
     public string Descricao { get; init; } = "";
     public int FotosPorPagina { get; init; } = 6;
+
+    /// <summary>Fotos na primeira pagina do Relatorio Simplificado (6, 4, 2 ou 0).</summary>
+    public int FotosNaPrimeira { get; init; } = 4;
 
     /// <summary>So a legenda (ate 6 por pagina) ou legenda e descricao do servico (ate 4 por pagina).</summary>
     public ModoLegenda Modo { get; init; } = ModoLegenda.LegendaCurta;
@@ -233,9 +240,10 @@ public sealed partial class RascunhoRelatorio
         return d with
         {
             Unidade = d.Unidade ?? "", Contrato = d.Contrato ?? "", Lote = d.Lote ?? "", Portaria = d.Portaria ?? "",
-            Contratada = d.Contratada ?? "", DataOs = d.DataOs ?? "", Data = d.Data ?? "", Fiscal = d.Fiscal ?? "",
+            Contratada = d.Contratada ?? "", DataOs = d.DataOs ?? "", Data = d.Data ?? "", Inicio = d.Inicio ?? "", Fiscal = d.Fiscal ?? "",
             ProcessoSei = d.ProcessoSei ?? "", Objeto = d.Objeto ?? "", Descricao = d.Descricao ?? "",
             FotosPorPagina = OpcoesRelatorio.Capacidades.Contains(d.FotosPorPagina) ? d.FotosPorPagina : 6,
+            FotosNaPrimeira = OpcoesRelatorio.CapacidadesNaPrimeira.Contains(d.FotosNaPrimeira) ? d.FotosNaPrimeira : 4,
             Modo = Enum.IsDefined(d.Modo) ? d.Modo : ModoLegenda.LegendaCurta,
             AssinaturaFiscal = d.AssinaturaFiscal ?? "", AssinaturaContratada = d.AssinaturaContratada ?? "",
             Fotos = fotos,
@@ -574,7 +582,7 @@ public sealed partial class RascunhoRelatorio
     public void TrocarModo(ModoLegenda modo) => Alterar(d => d with { Modo = modo });
 
     /// <summary>Fotos com descricao guardada que nao sai no modo so legenda.</summary>
-    public int DescricoesGuardadas => Dados.Modo == ModoLegenda.LegendaCurta ? Dados.Fotos.Count(f => f.Descricao.Trim().Length > 0) : 0;
+    public int DescricoesGuardadas => Opcoes().ModoEfetivo == ModoLegenda.LegendaCurta ? Dados.Fotos.Count(f => f.Descricao.Trim().Length > 0) : 0;
 
     public OpcoesRelatorio Opcoes() => new()
     {
@@ -582,6 +590,7 @@ public sealed partial class RascunhoRelatorio
         ItemNaFoto = Dados.ItemNaFoto,
         FaixaDeItem = Dados.FaixaDeItem,
         FotosPorPagina = Dados.FotosPorPagina,
+        FotosNaPrimeira = Dados.FotosNaPrimeira,
         Modo = Dados.Modo,
         Assinaturas = Dados.Assinaturas,
         AssinaturaFiscal = Dados.AssinaturaFiscal.Trim(),
@@ -1266,6 +1275,7 @@ public sealed partial class RascunhoRelatorio
         // O texto unico; quem mudou so a descricao (texto simples) continua valendo.
         Descricao = Dados.Observacoes.Length > 0 ? TextoRico.Plano(Dados.Observacoes) : Dados.Descricao.Trim(),
         Data = Formato.LerData(Dados.Data).Data,
+        Inicio = Dados.Periodo ? Formato.LerData(Dados.Inicio).Data : null,
         DataOs = Formato.LerData(Dados.DataOs).Data,
         Observacoes = Dados.Observacoes.Length > 0 ? Dados.Observacoes : TextoRico.DeTextoSimples(Dados.Descricao),
         Modalidade = Dados.IncluirModalidade ? Dados.Modalidade.Trim() : "",
@@ -1283,6 +1293,11 @@ public sealed partial class RascunhoRelatorio
         if (Formato.LerData(Dados.Data).Invalida)
         {
             lista.Add("A data não é uma data válida (use dd/mm/aaaa).");
+        }
+
+        if (Dados.Periodo && Formato.LerData(Dados.Inicio).Invalida)
+        {
+            lista.Add("A data inicial (De) não é uma data válida (use dd/mm/aaaa).");
         }
 
         if (Formato.LerData(Dados.DataOs).Invalida)
@@ -1384,7 +1399,7 @@ public sealed partial class RascunhoRelatorio
             throw new InvalidOperationException(impede.Mensagem);
         }
 
-        string nome = CabecalhoRelatorio.NomeSugerido(plano.Dados);
+        string nome = CabecalhoRelatorio.NomeSugerido(plano.Dados, plano.Opcoes.Tipo);
         string temp = Path.Combine(_pasta, "gerado");
         if (Directory.Exists(temp))
         {

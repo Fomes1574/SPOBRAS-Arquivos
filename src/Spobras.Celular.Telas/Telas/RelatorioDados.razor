@@ -6,8 +6,11 @@
 <div class="conteudo">
     <Etapas Atual="0" />
     <div class="seletor-modelo" role="radiogroup" aria-label="Modelo do relatório">
-        <button class="modo @(App.Rascunho.ComFicha ? "" : "on")" role="radio" aria-checked="@(App.Rascunho.ComFicha ? "false" : "true")" @onclick="() => TrocarTipo(Spobras.Core.Relatorio.TipoRelatorio.Fotografico)">Relatório fotográfico</button>
-        <button class="modo @(App.Rascunho.ComFicha ? "on" : "")" role="radio" aria-checked="@(App.Rascunho.ComFicha ? "true" : "false")" @onclick="() => TrocarTipo(Spobras.Core.Relatorio.TipoRelatorio.Ficha)">Ficha da obra + fotos</button>
+        @foreach (var (tipo, nome) in Modelos)
+        {
+            bool on = D.Tipo == tipo;
+            <button class="modo @(on ? "on" : "")" role="radio" aria-checked="@(on ? "true" : "false")" @onclick="() => TrocarTipo(tipo)">@nome</button>
+        }
     </div>
     @if (App.Rascunho.ApagadosMantidos.Count > 0)
     {
@@ -52,9 +55,25 @@
     <CampoTexto PermiteApagar="true" Rotulo="Portaria" Valor="@D.Portaria" AoMudar="v => Mudar(d => d with { Portaria = v })" />
     <CampoTexto PermiteApagar="true" Rotulo="Contratada" Valor="@D.Contratada" AoMudar="v => Mudar(d => d with { Contratada = v })" />
     <div class="linha-btns">
-        <CampoTexto PermiteApagar="true" Rotulo="Data" Valor="@D.Data" Data="true" Dica="dd/mm/aaaa" Estilo="flex:1;min-width:0" AoMudar="v => Mudar(d => d with { Data = v })" />
-        <CampoTexto PermiteApagar="true" Rotulo="Fiscal" Valor="@D.Fiscal" Dica="Opcional" Estilo="flex:1;min-width:0" AoMudar="v => Mudar(d => d with { Fiscal = v })" />
+        @if (D.Periodo)
+        {
+            <CampoTexto PermiteApagar="true" Rotulo="De" Valor="@D.Inicio" Data="true" Dica="dd/mm/aaaa" Estilo="flex:1;min-width:0" AoMudar="v => Mudar(d => d with { Inicio = v })" />
+            <CampoTexto PermiteApagar="true" Rotulo="Até" Valor="@D.Data" Data="true" Dica="dd/mm/aaaa" Estilo="flex:1;min-width:0" AoMudar="v => Mudar(d => d with { Data = v })" />
+        }
+        else
+        {
+            <CampoTexto PermiteApagar="true" Rotulo="Data" Valor="@D.Data" Data="true" Dica="dd/mm/aaaa" Estilo="flex:1;min-width:0" AoMudar="v => Mudar(d => d with { Data = v })" />
+            <CampoTexto PermiteApagar="true" Rotulo="Fiscal" Valor="@D.Fiscal" Dica="Opcional" Estilo="flex:1;min-width:0" AoMudar="v => Mudar(d => d with { Fiscal = v })" />
+        }
     </div>
+    <div class="chips" style="margin:-4px 0 10px;padding:0" role="radiogroup" aria-label="Data ou período">
+        <button class="chip @(D.Periodo ? "" : "on")" role="radio" aria-checked="@(D.Periodo ? "false" : "true")" @onclick="() => Mudar(d => d with { Periodo = false })">Data</button>
+        <button class="chip @(D.Periodo ? "on" : "")" role="radio" aria-checked="@(D.Periodo ? "true" : "false")" @onclick="() => Mudar(d => d with { Periodo = true })">Período</button>
+    </div>
+    @if (D.Periodo)
+    {
+        <CampoTexto PermiteApagar="true" Rotulo="Fiscal" Valor="@D.Fiscal" Dica="Opcional" AoMudar="v => Mudar(d => d with { Fiscal = v })" />
+    }
     <CampoTexto PermiteApagar="true" Rotulo="Processo SEI" Valor="@D.ProcessoSei" Dica="Opcional" AoMudar="v => Mudar(d => d with { ProcessoSei = v })" />
     <CampoTexto PermiteApagar="true" Rotulo="Objeto" Valor="@D.Objeto" Linhas="2" AoMudar="v => Mudar(d => d with { Objeto = v })" />
     @if (App.Rascunho.ComFicha)
@@ -100,8 +119,8 @@
         </div>
     }
     <EditorRico Rotulo="@(App.Rascunho.ComFicha ? "Observações da vistoria" : "Descrição geral")" Valor="@D.Observacoes" Dica="Um resumo da visita ou do serviço"
-                Alerta="@(!App.Rascunho.ComFicha && App.Rascunho.CaracteresDaDescricao > Spobras.Core.Relatorio.OpcoesRelatorio.MaximoDaDescricaoGeral)"
-                Ajuda="@(App.Rascunho.ComFicha ? "Sem limite: se passar da primeira página, continua na seguinte." : $"{App.Rascunho.CaracteresDaDescricao} de {Spobras.Core.Relatorio.OpcoesRelatorio.MaximoDaDescricaoGeral} caracteres; no relatório simples sai sem formatação.")"
+                Alerta="@(App.Rascunho.LimiteDoTexto is int limite && App.Rascunho.CaracteresDaDescricao > limite)"
+                Ajuda="@AjudaDoTexto" Itens="@(D.Itens.Count > 0 ? App.Rascunho.ItensComoTopicos() : null)"
                 AoMudar="App.Rascunho.DefinirTexto" />
     <button class="btn linha" style="margin-bottom:10px" @onclick="Atualizar" disabled="@(!App.Base.TemDados)">Atualizar dados pela base</button>
     <a class="btn primario" href="relatorio/fotos">Continuar para as fotos</a>
@@ -272,13 +291,27 @@
 
     private static readonly TipoDeAbertura[] TiposDeAbertura = [new("placa", "Placa"), new("fachada", "Fachada"), new("outra", "Outra")];
 
+    private static readonly (Spobras.Core.Relatorio.TipoRelatorio Tipo, string Nome)[] Modelos =
+    [
+        (Spobras.Core.Relatorio.TipoRelatorio.Simplificado, "Relatório Simplificado"),
+        (Spobras.Core.Relatorio.TipoRelatorio.Fotografico, "Relatório Fotográfico"),
+        (Spobras.Core.Relatorio.TipoRelatorio.Ficha, "Ficha de Obra"),
+    ];
+
+    private string AjudaDoTexto => App.Rascunho.LimiteDoTexto is not int limite
+        ? "Sem limite: se passar da primeira página, continua na seguinte."
+        : $"{App.Rascunho.CaracteresDaDescricao} de {limite} caracteres. " + (App.Rascunho.Simplificado ? "Sai só na primeira página, com os tópicos e o negrito." : "Sai em todas as páginas, com os tópicos e o negrito.");
+
     private void TrocarTipo(Spobras.Core.Relatorio.TipoRelatorio tipo)
     {
         if (tipo == D.Tipo) return;
         App.Rascunho.TrocarTipo(tipo);
-        Informar("ok", tipo == Spobras.Core.Relatorio.TipoRelatorio.Ficha
-            ? "Modelo “Ficha da obra + fotos”: a descrição geral virou as observações e apareceram os campos da ficha. Nada foi perdido."
-            : "Modelo “Relatório fotográfico”: as observações viraram a descrição geral, sem formatação. Os campos da ficha ficam guardados.");
+        Informar("ok", tipo switch
+        {
+            Spobras.Core.Relatorio.TipoRelatorio.Ficha => "Modelo “Ficha de Obra”: a descrição geral virou as observações e apareceram os campos da ficha. Nada foi perdido.",
+            Spobras.Core.Relatorio.TipoRelatorio.Simplificado => "Modelo “Relatório Simplificado”: cabeçalho e descrição só na primeira página; nas outras, fotos maiores.",
+            _ => "Modelo “Relatório Fotográfico”: cabeçalho e descrição (até 450 caracteres) em todas as páginas. Os campos da ficha ficam guardados.",
+        });
     }
 
     private void TrazerApagados()

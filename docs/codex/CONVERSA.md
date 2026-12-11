@@ -168,3 +168,9 @@ Vou registrar o plano de SharePoint, alertas e modelos e detalhar a prioridade d
 - **Fiz:** plano `docs/PLANO_RELATORIO_SIMPLIFICADO.md` (não implementado): modelos renomeados (Relatório Simplificado, Relatório Fotográfico, Ficha de Obra), Simplificado com cabeçalho só na 1ª página (0/2/4/6 fotos, depois 6 ou 8), chave Data/Período, descrição do Fotográfico com 450 caracteres em linhas, e correções do editor (tópicos, colagem do WhatsApp) no PC e no celular, a partir de uma pesquisa sobre o Word e o Google Docs. Só documento.
 - **Cuidado:** a causa provável do "tópico só na primeira linha" no PC é o `TextoSaiu` recarregar o documento quando o botão da barra pega o foco. Não mexa no editor sem ver a seção 5 do plano.
 - **Fiz (depois):** registrei no plano as decisões do usuário (sem modo de descrição no Simplificado; aviso no Fotográfico; colagem vira tópicos com Ctrl+Z; "Inserir itens como tópicos" sem título automático) e fiz um protótipo no claude.ai, com dados fictícios, fora do repositório.
+
+### 2026-12-11 · Claude · claude/nifty-rubin-qdzzjg
+- **Vou fazer:** implementar o plano do Relatório Simplificado aprovado no protótipo (Core, PDF, Excel, PC, celular).
+- **Fiz:** três modelos, Simplificado, Data | Período, descrição do Fotográfico em linhas (450), `Colagem` no Core, `EditorTopicos` no PC e `editor.js` reescrito no celular. ARQUITETURA 13.9; `PLANO_RELATORIO_SIMPLIFICADO.md` apagado.
+- **Cuidado:** `TipoRelatorio.Simplificado = 2` (não mude os números). No PC, não volte a recarregar o editor no `LostKeyboardFocus` nem a usar `ToggleBullets`. No celular, o Desfazer do editor é próprio (o do navegador não serve depois da remontagem).
+

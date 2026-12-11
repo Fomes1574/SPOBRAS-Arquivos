@@ -197,4 +197,40 @@ public sealed class RascunhoFichaTests : IDisposable
         Assert.True(new FileInfo(pdf).Length > 1000);
         await r.MiniaturasProntasAsync(TimeSpan.FromSeconds(10));
     }
+
+    [Fact]
+    public async Task Simplificado_com_periodo_fica_no_rascunho_e_planeja_a_primeira_pagina()
+    {
+        var r = Novo();
+        for (int i = 1; i <= 9; i++)
+        {
+            Tirar(r, i);
+        }
+
+        r.TrocarTipo(TipoRelatorio.Simplificado);
+        Assert.True(r.Simplificado);
+        Assert.Equal(700, r.LimiteDoTexto);
+        r.Alterar(d => d with { Unidade = "EMEF Alfa", Periodo = true, Inicio = "07/12/2026", Data = "11/12/2026", FotosNaPrimeira = 2, Modo = ModoLegenda.DescricaoServico });
+        r.DefinirTexto(Colagem.Montar("Serviços:\n- Limpeza das calhas;\n- Troca de lâmpadas;").Html);
+        Assert.Equal(new DateOnly(2026, 12, 7), r.Cabecalho().Inicio);
+        var plano = r.Plano();
+        Assert.True(plano.PodeGerar, string.Join(" ", plano.Avisos.Select(a => a.Mensagem)));
+        Assert.Equal([2, 6, 1], plano.Paginas.Select(p => p.Fotos.Count));
+        Assert.Equal(0, r.DescricoesGuardadas); // no Simplificado so vale a legenda
+        Assert.StartsWith("Relatório Simplificado - EMEF Alfa - 2026-12-11", CabecalhoRelatorio.NomeSugerido(plano.Dados, plano.Opcoes.Tipo));
+
+        // Reaberto, o rascunho guarda o periodo, o modelo e as fotos na 1a pagina.
+        var reaberto = Novo();
+        Assert.True(reaberto.Dados.Periodo);
+        Assert.Equal("07/12/2026", reaberto.Dados.Inicio);
+        Assert.Equal(2, reaberto.Dados.FotosNaPrimeira);
+        Assert.Equal(TipoRelatorio.Simplificado, reaberto.Dados.Tipo);
+
+        r.Alterar(d => d with { Inicio = "31/02/2026" });
+        Assert.Contains(r.Problemas(), p => p.Contains("De", StringComparison.Ordinal));
+        r.Alterar(d => d with { Inicio = "12/12/2026" });
+        Assert.Contains(r.Plano().Avisos, a => a.Mensagem.Contains("início do período", StringComparison.Ordinal));
+        Assert.Contains("Limpeza das calhas;", r.ItensComoTopicos() + r.Dados.Observacoes);
+        await r.MiniaturasProntasAsync(TimeSpan.FromSeconds(10));
+    }
 }
