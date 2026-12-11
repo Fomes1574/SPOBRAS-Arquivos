@@ -5,6 +5,7 @@
 - **Pronto (PC e celular):** três modelos (Relatório Simplificado, Relatório Fotográfico, Ficha de Obra); Simplificado com cabeçalho e descrição (700) só na 1ª página, 6/4/2/nenhuma foto nela e 6 ou 8 nas outras; chave Data | Período nos três; descrição do Fotográfico com 450 caracteres em linhas e tópicos, com aviso quando encolhe as fotos; editor com colagem que vira título e tópicos (primeiro Desfazer volta ao texto como veio), tópicos em todas as linhas escolhidas, Enter/Backspace/Shift+Enter e "- " como no Word, Ctrl+Shift+L e "+ Itens". Detalhes em `ARQUITETURA.md` 13.9; o plano foi apagado.
 - **Corrigido no caminho:** a linha de fotos usava a altura da página anterior ao virar a página (no Simplificado, a página 2 ficava com 6 em vez de 8).
 - **Testado:** suítes do Linux com estresse; PDF lido com PdfPig e Excel validado; teste visual do celular. O editor do PC (`EditorTopicosTests`) e as telas rodam no CI do Windows.
+- **Corrigido no CI do Windows:** no WPF, o texto de um item de lista vem com o marcador ("•\t"), então Backspace no começo e Enter em tópico vazio não eram reconhecidos; agora o editor lê o texto dos trechos. CI verde (712 testes, nenhuma falha).
 - **Conferir no PC:** colar uma mensagem do WhatsApp no editor, Ctrl+Z duas vezes; selecionar várias linhas e clicar em Tópicos.
 
 ## Relatório de medições: correções do PDF real (09/12/2026)
