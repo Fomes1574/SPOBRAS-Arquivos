@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -31,6 +32,84 @@ public static class EditorTopicos
         });
         editor.PreviewKeyDown += (_, e) => e.Handled = Tecla(editor, e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers);
         editor.PreviewTextInput += (_, e) => e.Handled = e.Text == " " && Autoformatar(editor);
+        // Ctrl+Z: as operacoes do editor (colar, topicos, Enter/Backspace na lista, "- ") tem Desfazer proprio; o resto e o do WPF.
+        editor.CommandBindings.Add(new CommandBinding(ApplicationCommands.Undo, (_, e) => { Desfazer(editor); e.Handled = true; },
+            (_, e) => { e.CanExecute = true; e.Handled = true; }));
+    }
+
+    // ---------------- Desfazer proprio ----------------
+    // O WPF nao desfaz de forma confiavel a troca de blocos feita por codigo. Cada operacao guarda as linhas de antes
+    // e de depois (cada paragrafo em XAML); o Desfazer volta as de antes quando o texto esta como a operacao deixou.
+
+    private sealed class Historico
+    {
+        public List<(List<(TipoDeBloco Tipo, string Xaml)> Antes, string Depois)> Passos { get; } = [];
+        public int Nivel { get; set; }
+    }
+
+    private static readonly ConditionalWeakTable<RichTextBox, Historico> Historicos = new();
+
+    private static List<(TipoDeBloco Tipo, string Xaml)> Foto(RichTextBox editor) =>
+        [.. Linhas(editor.Document).Select(l => (l.Tipo, System.Windows.Markup.XamlWriter.Save(l.Paragrafo)))];
+
+    private static string Chave(List<(TipoDeBloco Tipo, string Xaml)> foto) => string.Join("\n", foto.Select(f => (int)f.Tipo + f.Xaml));
+
+    private static T Passo<T>(RichTextBox editor, Func<T> acao)
+    {
+        var h = Historicos.GetValue(editor, _ => new Historico());
+        if (h.Nivel > 0)
+        {
+            return acao();
+        }
+
+        var antes = Foto(editor);
+        h.Nivel++;
+        try
+        {
+            var resultado = acao();
+            string depois = Chave(Foto(editor));
+            if (depois != Chave(antes))
+            {
+                h.Passos.Add((antes, depois));
+                if (h.Passos.Count > 100)
+                {
+                    h.Passos.RemoveAt(0);
+                }
+            }
+
+            return resultado;
+        }
+        finally
+        {
+            h.Nivel--;
+        }
+    }
+
+    private static void Passo(RichTextBox editor, Action acao) => Passo(editor, () => { acao(); return true; });
+
+    /// <summary>Desfaz a ultima operacao do editor (ou, se o texto mudou depois dela, o Desfazer do WPF).</summary>
+    public static bool Desfazer(RichTextBox editor)
+    {
+        var h = Historicos.GetValue(editor, _ => new Historico());
+        string agora = Chave(Foto(editor));
+        int i = h.Passos.FindLastIndex(p => p.Depois == agora);
+        if (i < 0)
+        {
+            if (!editor.CanUndo)
+            {
+                return false;
+            }
+
+            editor.Undo();
+            return true;
+        }
+
+        var antes = h.Passos[i].Antes;
+        h.Passos.RemoveRange(i, h.Passos.Count - i);
+        var linhas = antes.Select(f => new Linha((Paragraph)System.Windows.Markup.XamlReader.Parse(f.Xaml), f.Tipo)).ToList();
+        var ultimo = linhas.Count > 0 ? linhas[^1].Paragrafo : null;
+        Remontar(editor, linhas, ultimo, ultimo is null ? 0 : TextoDe(ultimo).Length);
+        return true;
     }
 
     /// <summary>Uma linha do editor: o paragrafo e o tipo dele (paragrafo, topico ou numerado).</summary>
@@ -132,7 +211,8 @@ public static class EditorTopicos
         }
     }
 
-    private static Paragraph? ParagrafoDo(TextPointer ponto) => ponto.Paragraph;
+    private static Paragraph? ParagrafoDo(TextPointer ponto) =>
+        ponto.Paragraph ?? ponto.GetInsertionPosition(LogicalDirection.Forward)?.Paragraph ?? ponto.GetInsertionPosition(LogicalDirection.Backward)?.Paragraph;
 
     /// <summary>Paragrafos tocados pela selecao (ou o do cursor).</summary>
     private static List<Paragraph> Escolhidos(RichTextBox editor, List<Linha> linhas)
@@ -152,7 +232,9 @@ public static class EditorTopicos
     /// Topicos (ou lista numerada) em todas as linhas escolhidas; se todas ja estao nesse tipo, todas voltam a
     /// paragrafo. Nunca alterna linha por linha, como o ToggleBullets do WPF.
     /// </summary>
-    public static void AlternarLista(RichTextBox editor, TipoDeBloco tipo)
+    public static void AlternarLista(RichTextBox editor, TipoDeBloco tipo) => Passo(editor, () => AlternarListaSemPasso(editor, tipo));
+
+    private static void AlternarListaSemPasso(RichTextBox editor, TipoDeBloco tipo)
     {
         var linhas = Linhas(editor.Document);
         var escolhidos = Escolhidos(editor, linhas).ToHashSet();
@@ -215,7 +297,9 @@ public static class EditorTopicos
 
         // Passo 1: as linhas como vieram, cada uma num paragrafo, no lugar do cursor (o texto antes e depois dele
         // fica no seu paragrafo). Um passo so de Desfazer.
-        List<Linha> comoVeio;
+        List<Linha> comoVeio = [];
+        Passo(editor, () =>
+        {
         editor.BeginChange();
         try
         {
@@ -264,6 +348,7 @@ public static class EditorTopicos
         {
             editor.EndChange();
         }
+        });
 
         if (!colado.ViraLista)
         {
@@ -276,11 +361,13 @@ public static class EditorTopicos
         int inicio = depoisDoPasso1.FindIndex(l => l.Paragrafo == comoVeio[0].Paragrafo);
         depoisDoPasso1.RemoveRange(inicio, comoVeio.Count);
         depoisDoPasso1.InsertRange(inicio, blocos);
-        Remontar(editor, depoisDoPasso1, blocos[^1].Paragrafo, TextoDe(blocos[^1].Paragrafo).Length);
+        Passo(editor, () => Remontar(editor, depoisDoPasso1, blocos[^1].Paragrafo, TextoDe(blocos[^1].Paragrafo).Length));
     }
 
     /// <summary>Poe linhas prontas (ex.: os itens da vistoria como topicos) depois do paragrafo do cursor.</summary>
-    public static void Inserir(RichTextBox editor, IReadOnlyList<BlocoRico> blocos)
+    public static void Inserir(RichTextBox editor, IReadOnlyList<BlocoRico> blocos) => Passo(editor, () => InserirSemPasso(editor, blocos));
+
+    private static void InserirSemPasso(RichTextBox editor, IReadOnlyList<BlocoRico> blocos)
     {
         if (blocos.Count == 0)
         {
@@ -305,7 +392,9 @@ public static class EditorTopicos
     }
 
     /// <summary>Teclas com o jeito do Word. Devolve true quando tratou a tecla.</summary>
-    public static bool Tecla(RichTextBox editor, Key tecla, ModifierKeys mod)
+    public static bool Tecla(RichTextBox editor, Key tecla, ModifierKeys mod) => Passo(editor, () => TeclaSemPasso(editor, tecla, mod));
+
+    private static bool TeclaSemPasso(RichTextBox editor, Key tecla, ModifierKeys mod)
     {
         if (tecla == Key.L && mod == (ModifierKeys.Control | ModifierKeys.Shift))
         {
@@ -369,7 +458,9 @@ public static class EditorTopicos
     }
 
     /// <summary>"- ", "* " ou "• " no comeco de um paragrafo vira topico; "1. " ou "1) " vira lista numerada.</summary>
-    public static bool Autoformatar(RichTextBox editor)
+    public static bool Autoformatar(RichTextBox editor) => Passo(editor, () => AutoformatarSemPasso(editor));
+
+    private static bool AutoformatarSemPasso(RichTextBox editor)
     {
         if (!editor.Selection.IsEmpty || ParagrafoDo(editor.CaretPosition) is not { } p)
         {

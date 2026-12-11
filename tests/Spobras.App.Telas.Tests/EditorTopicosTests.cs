@@ -54,9 +54,9 @@ public class EditorTopicosTests
             Assert.Equal(Colagem.Montar(Whats).Html, EditorRico.Html(editor.Document));
             Assert.Contains("<b>Serviços executados na semana:</b>", EditorRico.Html(editor.Document));
 
-            editor.Undo();
+            Assert.True(EditorTopicos.Desfazer(editor));
             Assert.Equal(Colagem.Montar(Whats).HtmlComoVeio, EditorRico.Html(editor.Document));
-            editor.Undo();
+            Assert.True(EditorTopicos.Desfazer(editor));
             Assert.Equal("", EditorRico.Html(editor.Document));
         });
     }
@@ -104,13 +104,15 @@ public class EditorTopicosTests
             Assert.True(EditorTopicos.Tecla(editor, Key.Back, ModifierKeys.None));
             Assert.Equal("<ul><li>Um</li></ul><p>Dois</p>", EditorRico.Html(editor.Document));
 
+            // Enter no fim do topico abre outro (o do WPF); Enter de novo, no topico vazio, sai da lista.
             editor.Document = EditorRico.Documento("<ul><li>Um</li></ul>");
-            var lista = editor.Document.Blocks.OfType<List>().Single();
-            var vazio = new Paragraph();
-            lista.ListItems.Add(new ListItem(vazio));
-            editor.CaretPosition = vazio.ContentStart;
+            editor.CaretPosition = editor.Document.Blocks.OfType<List>().Single().ListItems.First().Blocks.OfType<Paragraph>().Single().ContentEnd;
+            EditingCommands.EnterParagraphBreak.Execute(null, editor);
+            Assert.Equal(2, editor.Document.Blocks.OfType<List>().Single().ListItems.Count);
             Assert.True(EditorTopicos.Tecla(editor, Key.Enter, ModifierKeys.None));
             Assert.IsType<Paragraph>(editor.Document.Blocks.LastBlock);
+            Assert.True(EditorTopicos.Desfazer(editor)); // o Desfazer volta o topico vazio
+            Assert.Equal(2, editor.Document.Blocks.OfType<List>().Single().ListItems.Count);
 
             // Shift+Enter dentro do topico: linha nova sem marcador.
             editor.Document = EditorRico.Documento("<ul><li>Um</li></ul>");
