@@ -123,13 +123,12 @@ Na ordem de prioridade:
 6. A autoformatação "- " + espaço funciona igual ao PC.
 
 ### 5.4 Novidades (além do Word)
-- **Colar como lista** (botão na barra, PC e celular, e também ao colar quando a pergunta 3 for aprovada). Ele pega o texto da área de transferência, por exemplo uma mensagem do WhatsApp, e:
+- **Colagem vira lista sozinha** (decisão de 11/12/2026): ao colar (Ctrl+V no PC, Colar no celular) várias linhas em que pelo menos duas começam com marcador, o editor já monta título e tópicos. O **primeiro Ctrl+Z** (↶ no celular) volta ao texto como veio; o segundo desfaz a colagem. A conversão pega o texto da área de transferência, por exemplo uma mensagem do WhatsApp, e:
   - remove marcas como "- ", "– ", "• ", "* " e "1. " do começo das linhas;
   - **mantém o ";"** no fim da linha (decisão do usuário);
   - descarta linhas vazias e espaços repetidos;
   - se a **primeira linha** termina com ":", ou não tem ";" enquanto as outras têm, ela vira **título em negrito, sem marcador**, e as demais viram tópicos;
-  - um Ctrl+Z (ou ↶) desfaz tudo.
-- **Inserir itens como tópicos** (botão, quando o relatório tem itens): insere no cursor o título "Serviços realizados no período:" (ou "...na data:" quando é data única), em negrito, e um tópico por item com o nome e o local. O título pode ser editado depois.
+- **Inserir itens como tópicos** (botão, quando o relatório tem itens): insere no cursor um tópico por item, com nome e local ("Pintura · Fachada"). **Sem título automático**: o título, se houver, é o usuário que escreve (decisão de 11/12/2026).
 - **Título acima de lista pronta:** basta Enter no início do primeiro item e depois Backspace, como no Word. Isso passa a funcionar de forma confiável com as correções acima. Os testes da seção 6 cobrem esse caso.
 
 ### 5.5 Core compartilhado
@@ -198,9 +197,11 @@ Cada passo vira um commit com testes e CI verde.
 4. **Relatório Simplificado** (seção 2) e os nomes novos (seção 1).
 5. Atualizar ARQUITETURA, seção 13 (nova 13.x "Relatório Simplificado e editor"), PROGRESSO e CONVERSA, e apagar este plano.
 
-## 8. Perguntas ao usuário
+## 8. Decisões do usuário (11/12/2026)
 
-1. No Simplificado, o modo "Legenda + descrição do serviço" (texto longo embaixo de cada foto) fica fora? Proposta: **fora**, só legenda e item.
-2. No Fotográfico, a descrição de 450 caracteres em tópicos se repete em todas as páginas, como hoje, e as fotos ficam menores. Ou ela passa a sair só na primeira página, como no Simplificado? Proposta: **manter como hoje** e avisar quando as fotos ficarem pequenas.
-3. Ao colar várias linhas que começam com "-" ou "•", o app converte direto em tópicos (Ctrl+Z volta) ou só converte pelo botão "Colar como lista"? Proposta: **converter direto**, porque é o caso do WhatsApp.
-4. O título padrão de "Inserir itens como tópicos" fica "Serviços realizados no período:" (ou "na data:")?
+1. No Simplificado, o modo "Legenda + descrição do serviço" fica **fora**: só legenda e item.
+2. No Fotográfico, a descrição continua em todas as páginas, e o app **avisa** quando as fotos ficarem pequenas, sugerindo o Simplificado.
+3. A colagem **já vira tópicos**, com Ctrl+Z voltando ao texto como veio.
+4. "Inserir itens como tópicos" insere **só os tópicos**, sem título automático.
+
+Protótipo para análise: canvas "Relatório Simplificado e editor de tópicos" no claude.ai (fora do repositório; dados fictícios). Implementação só depois da aprovação do protótipo.
