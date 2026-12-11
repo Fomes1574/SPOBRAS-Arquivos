@@ -109,7 +109,7 @@ public class EditorTopicosTests
             // Enter no fim do topico abre outro (o do WPF); Enter de novo, no topico vazio, sai da lista.
             editor.Document = EditorRico.Documento("<ul><li>Um</li></ul>");
             editor.CaretPosition = editor.Document.Blocks.OfType<List>().Single().ListItems.First().Blocks.OfType<Paragraph>().Single().ContentEnd;
-            EditingCommands.EnterParagraphBreak.Execute(null, editor);
+            editor.CaretPosition = editor.CaretPosition.InsertParagraphBreak(); // o Enter do WPF (o comando precisa de foco, e o teste nao tem janela)
             Assert.Equal(2, editor.Document.Blocks.OfType<List>().Single().ListItems.Count);
             Assert.True(EditorTopicos.Tecla(editor, Key.Enter, ModifierKeys.None));
             Assert.IsType<Paragraph>(editor.Document.Blocks.LastBlock);
