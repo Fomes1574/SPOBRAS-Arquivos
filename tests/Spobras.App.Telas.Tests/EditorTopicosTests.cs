@@ -101,7 +101,9 @@ public class EditorTopicosTests
             var editor = Editor("<ul><li>Um</li><li>Dois</li></ul>");
             var dois = editor.Document.Blocks.OfType<List>().Single().ListItems.Last().Blocks.OfType<Paragraph>().Single();
             editor.CaretPosition = dois.ContentStart.GetPositionAtOffset(0, LogicalDirection.Forward)!; // o cursor no comeco do "Dois", nao no fim do "Um"
-            Assert.True(EditorTopicos.Tecla(editor, Key.Back, ModifierKeys.None));
+            string onde = $"cursor no paragrafo '{(editor.CaretPosition.Paragraph is { } cp ? new TextRange(cp.ContentStart, cp.ContentEnd).Text : "(nenhum)")}', " +
+                $"antes '{(editor.CaretPosition.Paragraph is { } cp2 ? new TextRange(cp2.ContentStart, editor.CaretPosition).Text : "")}', selecao vazia {editor.Selection.IsEmpty}";
+            Assert.True(EditorTopicos.Tecla(editor, Key.Back, ModifierKeys.None), onde);
             Assert.Equal("<ul><li>Um</li></ul><p>Dois</p>", EditorRico.Html(editor.Document));
 
             // Enter no fim do topico abre outro (o do WPF); Enter de novo, no topico vazio, sai da lista.
