@@ -39,17 +39,52 @@ public class RelatorioFichaVmTests : ComApp
     }
 
     [Fact]
-    public async Task Texto_acima_de_300_impede_so_no_modelo_simples()
+    public async Task Texto_acima_do_limite_impede_no_fotografico_450_e_no_simplificado_700_e_a_ficha_nao_tem()
     {
         var vm = NovoRelatorio();
         vm.Adicionar(CriarFotos(1));
         vm.Observacoes = "<p>" + string.Concat(Enumerable.Repeat("Serviço conferido com a fiscalização. ", 12)) + "</p>";
         Assert.True(vm.TextoPassouDoLimite);
         Assert.False(vm.GerarCommand.CanExecute(null));
-        Assert.Contains(vm.Avisos, a => a.Impede && a.Texto.Contains("300"));
+        Assert.Contains(vm.Avisos, a => a.Impede && a.Texto.Contains("450"));
+        vm.EscolherModeloCommand.Execute("simplificado");
+        Assert.False(vm.TextoPassouDoLimite);
+        Assert.Contains("de 700", vm.ContadorDoTexto);
+        Assert.True(vm.GerarCommand.CanExecute(null));
+        vm.Observacoes = "<p>" + string.Concat(Enumerable.Repeat("Serviço conferido com a fiscalização. ", 20)) + "</p>";
+        Assert.True(vm.TextoPassouDoLimite);
+        Assert.Contains(vm.Avisos, a => a.Impede && a.Texto.Contains("700"));
         vm.EscolherModeloCommand.Execute("ficha");
         Assert.False(vm.TextoPassouDoLimite);
         Assert.True(vm.GerarCommand.CanExecute(null));
+        await vm.Miniaturas;
+    }
+
+    [Fact]
+    public async Task Simplificado_com_periodo_vai_para_o_rascunho_nome_e_avisos()
+    {
+        var vm = NovoRelatorio();
+        vm.Adicionar(CriarFotos(9));
+        vm.EscolherModeloCommand.Execute("simplificado");
+        Assert.True(vm.Simplificado);
+        Assert.False(vm.MostrarModo);
+        Assert.Equal([6, 4, 2, 0], vm.OpcoesNaPrimeira.Select(o => o.Numero));
+        Assert.Equal("Nenhuma", vm.OpcoesNaPrimeira[^1].Texto);
+        Assert.Equal([6, 8], vm.OpcoesDeCapacidade.Select(o => o.Numero));
+        vm.Modo = ModoLegenda.DescricaoServico;
+        Assert.False(vm.ModoDescricao); // no Simplificado vale so a legenda
+        vm.PeriodoLigado = true;
+        vm.InicioTexto = "07/12/2026";
+        vm.DataTexto = "11/12/2026";
+        Assert.StartsWith("Relatório Simplificado", vm.NomeArquivo);
+        Assert.EndsWith("2026-12-11", vm.NomeArquivo); // o nome usa a data final do periodo
+        vm.EscolherNaPrimeiraCommand.Execute(vm.OpcoesNaPrimeira.Single(o => o.Numero == 2));
+        Assert.Equal(2, vm.FotosNaPrimeira);
+        Assert.Equal("9 fotos em 3 páginas", vm.Resumo); // 2 na primeira e 6 + 1 nas outras
+        vm.InicioTexto = "12/12/2026";
+        Assert.Contains(vm.Avisos, a => a.Impede && a.Texto.Contains("início do período"));
+        vm.InicioTexto = "31/02/2026";
+        Assert.Contains(vm.Avisos, a => a.Impede && a.Texto.Contains("De"));
         await vm.Miniaturas;
     }
 

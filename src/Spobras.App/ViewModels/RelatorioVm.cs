@@ -45,12 +45,26 @@ public sealed record OpcaoCapacidade(int Numero, bool Habilitada, bool Marcada)
     public string Dica => Habilitada ? $"{Numero} por página" : "Com legenda e descrição do serviço, cabem no máximo 4 fotos por página.";
 }
 
+/// <summary>Uma opcao de "fotos na 1a pagina" do Relatorio Simplificado (zero e "Nenhuma").</summary>
+public sealed record OpcaoNaPrimeira(int Numero, bool Marcada)
+{
+    public string Texto => Numero == 0 ? "Nenhuma" : Numero.ToString(CultureInfo.InvariantCulture);
+    public string Dica => Numero == 0 ? "A primeira página fica só com o cabeçalho e a descrição." : $"{Numero} fotos na primeira página";
+}
+
 public sealed record RascunhoRelatorio
 {
     public DadosRelatorio Dados { get; init; } = new();
     public string DataTexto { get; init; } = "";
     public string DataOsTexto { get; init; } = "";
+
+    /// <summary>Periodo (De/Ate) ligado: DataTexto e o fim e InicioTexto o comeco.</summary>
+    public bool Periodo { get; init; }
+    public string InicioTexto { get; init; } = "";
     public int FotosPorPagina { get; init; } = 6;
+
+    /// <summary>Fotos na primeira pagina do Relatorio Simplificado (6, 4, 2 ou 0).</summary>
+    public int FotosNaPrimeira { get; init; } = 4;
     public ModoLegenda Modo { get; init; }
     public bool Assinaturas { get; init; }
     public string AssinaturaFiscal { get; init; } = "";
@@ -490,6 +504,17 @@ public sealed partial class RelatorioVm : TelaVm
     [ObservableProperty]
     private string _dataOsTexto = "";
 
+    /// <summary>Chave Data | Periodo: ligada, pede De e Ate (DataTexto e o Ate).</summary>
+    [ObservableProperty]
+    private bool _periodoLigado;
+
+    [ObservableProperty]
+    private string _inicioTexto = "";
+
+    /// <summary>Fotos na primeira pagina do Relatorio Simplificado.</summary>
+    [ObservableProperty]
+    private int _fotosNaPrimeira = 4;
+
     [ObservableProperty]
     private int _fotosPorPagina = 6;
 
@@ -542,8 +567,9 @@ public sealed partial class RelatorioVm : TelaVm
     public bool EtapaFotos => Etapa == 1;
     public bool EtapaConferencia => Etapa == 2;
     public bool TemFotos => Fotos.Count > 0;
-    public bool ModoDescricao => Modo == ModoLegenda.DescricaoServico;
-    public bool ModoSoLegenda => Modo == ModoLegenda.LegendaCurta;
+    /// <summary>O modo que vale (no Simplificado e sempre so legenda; a descricao de cada foto fica guardada).</summary>
+    public bool ModoDescricao => Opcoes().ModoEfetivo == ModoLegenda.DescricaoServico;
+    public bool ModoSoLegenda => !ModoDescricao;
 
     /// <summary>Fotos por pagina como botoes: com descricao, 6 e 8 apagadas; marcada a que vale de fato.</summary>
     public IReadOnlyList<OpcaoCapacidade> OpcoesDeCapacidade
@@ -551,19 +577,38 @@ public sealed partial class RelatorioVm : TelaVm
         get
         {
             int efetiva = Opcoes().Capacidade;
+            if (Simplificado)
+            {
+                return [.. OpcoesRelatorio.CapacidadesSimplificado.Select(n => new OpcaoCapacidade(n, true, n == efetiva))];
+            }
+
             var validas = OpcoesRelatorio.CapacidadesDoModo(Modo);
             return [.. OpcoesRelatorio.Capacidades.Select(n => new OpcaoCapacidade(n, validas.Contains(n), n == efetiva))];
         }
     }
 
-    public string TextoDoModoNaConferencia => ModoDescricao
+    /// <summary>Fotos na 1a pagina do Simplificado como botoes (6, 4, 2, Nenhuma).</summary>
+    public IReadOnlyList<OpcaoNaPrimeira> OpcoesNaPrimeira
+    {
+        get
+        {
+            int marcada = Opcoes().NaPrimeira;
+            return [.. OpcoesRelatorio.CapacidadesNaPrimeira.Select(n => new OpcaoNaPrimeira(n, n == marcada))];
+        }
+    }
+
+    public string TextoDoModoNaConferencia => Simplificado
+        ? $"Relatório Simplificado: legenda e item embaixo de cada foto; {(Opcoes().NaPrimeira == 0 ? "nenhuma foto" : $"{Opcoes().NaPrimeira} fotos")} na 1ª página e {Opcoes().Capacidade} nas outras."
+        : ModoDescricao
         ? "Texto de cada foto: legenda e descrição do serviço, por isso no máximo 4 fotos por página."
         : "Texto de cada foto: só a legenda, até 6 fotos por página (ou 8, menores).";
 
     /// <summary>No modo so legenda, quantas fotos tem descricao guardada (que nao sai no relatorio).</summary>
     public int DescricoesGuardadas => ModoSoLegenda ? Fotos.Count(f => f.Descricao.Trim().Length > 0) : 0;
 
-    public string AvisoDescricoesGuardadas => DescricoesGuardadas == 0 ? "" :
+    public string AvisoDescricoesGuardadas => DescricoesGuardadas == 0 ? "" : Simplificado
+        ? $"{Formato.Plural(DescricoesGuardadas, "foto tem", "fotos têm")} descrição do serviço guardada. No Relatório Simplificado ela não sai, mas continua aqui."
+        :
         $"{Formato.Plural(DescricoesGuardadas, "foto tem", "fotos têm")} descrição guardada. Com “Só legenda” ela não sai no relatório, mas continua aqui: volte para “Legenda e descrição” e ela reaparece.";
 
     public int QuantasMarcadas => Fotos.Count(f => f.Selecionada);
@@ -644,7 +689,7 @@ public sealed partial class RelatorioVm : TelaVm
                 OnPropertyChanged(nameof(TextoBotaoAvancar));
                 break;
             case nameof(NomeArquivo):
-                _nomeEditado = NomeArquivo != CabecalhoRelatorio.NomeSugerido(Dados());
+                _nomeEditado = NomeArquivo != CabecalhoRelatorio.NomeSugerido(Dados(), Tipo);
                 GerarCommand.NotifyCanExecuteChanged();
                 break;
             case nameof(Modo):
@@ -664,6 +709,7 @@ public sealed partial class RelatorioVm : TelaVm
                 break;
             case nameof(Contratada) or nameof(Lote) or nameof(Portaria) or nameof(ProcessoSei)
                 or nameof(Objeto) or nameof(Responsavel) or nameof(Descricao) or nameof(DataTexto) or nameof(DataOsTexto) or nameof(FotosPorPagina)
+                or nameof(PeriodoLigado) or nameof(InicioTexto) or nameof(FotosNaPrimeira)
                 or nameof(Assinaturas) or nameof(AssinaturaFiscal) or nameof(AssinaturaContratada) or nameof(Qualidade)
                 or nameof(Observacoes) or nameof(Modalidade) or nameof(TerminoPrevisto) or nameof(Situacao) or nameof(IncluirModalidade)
                 or nameof(IncluirTermino) or nameof(IncluirSituacao) or nameof(Abertura) or nameof(IncluirAbertura) or nameof(LegendaAbertura)
@@ -1024,6 +1070,9 @@ public sealed partial class RelatorioVm : TelaVm
     }
 
     [RelayCommand]
+    private void EscolherNaPrimeira(OpcaoNaPrimeira opcao) => FotosNaPrimeira = opcao.Numero;
+
+    [RelayCommand]
     private void IrParaFotos() => Etapa = 1;
 
     /// <summary>Foto que mudou de lugar: o usuario aponta onde ela esta agora.</summary>
@@ -1176,7 +1225,8 @@ public sealed partial class RelatorioVm : TelaVm
         }
 
         _restaurando = true;
-        Unidade = Contratada = Contrato = Lote = Portaria = ProcessoSei = Objeto = Responsavel = DataTexto = DataOsTexto = "";
+        Unidade = Contratada = Contrato = Lote = Portaria = ProcessoSei = Objeto = Responsavel = DataTexto = DataOsTexto = InicioTexto = "";
+        PeriodoLigado = false;
         Observacoes = Modalidade = TerminoPrevisto = Situacao = Abertura = "";
         IncluirModalidade = IncluirTermino = IncluirSituacao = IncluirAbertura = false;
         TipoAbertura = TipoAbertura.Placa;
@@ -1356,6 +1406,7 @@ public sealed partial class RelatorioVm : TelaVm
         Responsavel = Responsavel,
         Descricao = Descricao,
         Data = LerData(DataTexto).Data,
+        Inicio = PeriodoLigado ? LerData(InicioTexto).Data : null,
         DataOs = LerData(DataOsTexto).Data,
         Observacoes = Observacoes,
         Modalidade = IncluirModalidade ? Modalidade : "",
@@ -1372,6 +1423,7 @@ public sealed partial class RelatorioVm : TelaVm
         ItemNaFoto = ItemNaFoto,
         FaixaDeItem = FaixaDeItem,
         FotosPorPagina = FotosPorPagina,
+        FotosNaPrimeira = FotosNaPrimeira,
         Modo = Modo,
         Assinaturas = Assinaturas,
         AssinaturaFiscal = AssinaturaFiscal,
@@ -1461,13 +1513,18 @@ public sealed partial class RelatorioVm : TelaVm
         if (!_nomeEditado)
         {
             _restaurando = true;
-            NomeArquivo = CabecalhoRelatorio.NomeSugerido(dados);
+            NomeArquivo = CabecalhoRelatorio.NomeSugerido(dados, Tipo);
             _restaurando = false;
         }
 
         if (LerData(DataTexto).Invalida)
         {
             Avisos.Add(new AvisoVm(Gravidade.ImpedeGerar, "A data não existe. Use dia/mês/ano, como 10/11/2026."));
+        }
+
+        if (PeriodoLigado && LerData(InicioTexto).Invalida)
+        {
+            Avisos.Add(new AvisoVm(Gravidade.ImpedeGerar, "A data inicial (De) não existe. Use dia/mês/ano, como 07/12/2026."));
         }
 
         if (LerData(DataOsTexto).Invalida)
@@ -1509,6 +1566,8 @@ public sealed partial class RelatorioVm : TelaVm
         MontarPaginas();
 
         OnPropertyChanged(nameof(OpcoesDeCapacidade));
+        OnPropertyChanged(nameof(OpcoesNaPrimeira));
+        OnPropertyChanged(nameof(TextoDoModoNaConferencia));
         OnPropertyChanged(nameof(DescricoesGuardadas));
         OnPropertyChanged(nameof(AvisoDescricoesGuardadas));
         OnPropertyChanged(nameof(TextoBotaoLote));
@@ -1637,7 +1696,10 @@ public sealed partial class RelatorioVm : TelaVm
         Dados = Dados(),
         DataTexto = DataTexto,
         DataOsTexto = DataOsTexto,
+        Periodo = PeriodoLigado,
+        InicioTexto = InicioTexto,
         FotosPorPagina = FotosPorPagina,
+        FotosNaPrimeira = FotosNaPrimeira,
         Modo = Modo,
         Assinaturas = Assinaturas,
         AssinaturaFiscal = AssinaturaFiscal,
@@ -1704,6 +1766,9 @@ public sealed partial class RelatorioVm : TelaVm
         }
         DataTexto = r.DataTexto;
         DataOsTexto = r.DataOsTexto;
+        PeriodoLigado = r.Periodo;
+        InicioTexto = r.InicioTexto ?? "";
+        FotosNaPrimeira = OpcoesRelatorio.CapacidadesNaPrimeira.Contains(r.FotosNaPrimeira) ? r.FotosNaPrimeira : 4;
         FotosPorPagina = OpcoesRelatorio.Capacidades.Contains(r.FotosPorPagina) ? r.FotosPorPagina : 6;
         Modo = r.Modo;
         Assinaturas = r.Assinaturas;

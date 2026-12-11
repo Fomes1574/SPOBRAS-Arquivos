@@ -10,7 +10,7 @@ namespace Spobras.App.Telas;
 /// restrito de <see cref="TextoRico"/>): paragrafos, topicos, lista numerada, negrito, italico e tres tamanhos.
 /// Qualquer outra coisa colada (cor, fonte, tabela) fica de fora.
 /// </summary>
-internal static class EditorRico
+public static class EditorRico
 {
     public const double Normal = 15, Menor = 13, Maior = 17.5;
 
@@ -25,7 +25,7 @@ internal static class EditorRico
         TipoDeBloco? tipo = null;
         foreach (var bloco in TextoRico.Ler(html))
         {
-            var p = new Paragraph { Margin = new Thickness(0, 0, 0, 6) };
+            var p = new Paragraph { Margin = new Thickness(0, 0, 0, bloco.Tipo == TipoDeBloco.Paragrafo ? 6 : 2) };
             foreach (var t in bloco.Trechos)
             {
                 p.Inlines.Add(new Run(t.Texto)
@@ -46,7 +46,7 @@ internal static class EditorRico
 
             if (lista is null || tipo != bloco.Tipo || (bloco.Tipo == TipoDeBloco.Numerado && bloco.Numero == 1))
             {
-                lista = new List { MarkerStyle = bloco.Tipo == TipoDeBloco.Numerado ? TextMarkerStyle.Decimal : TextMarkerStyle.Disc, Margin = new Thickness(0, 0, 0, 6) };
+                lista = EditorTopicos.NovaLista(bloco.Tipo);
                 doc.Blocks.Add(lista);
                 tipo = bloco.Tipo;
             }
@@ -73,7 +73,10 @@ internal static class EditorRico
                 {
                     if (dentro is Paragraph p)
                     {
-                        blocos.Add(new BlocoRico(t, t == TipoDeBloco.Numerado ? ++n : 0, Trechos(p.Inlines)));
+                        foreach (var linha in Trechos(p.Inlines))
+                        {
+                            blocos.Add(new BlocoRico(t, t == TipoDeBloco.Numerado ? ++n : 0, linha));
+                        }
                     }
                     else if (dentro is List sub)
                     {
@@ -90,7 +93,7 @@ internal static class EditorRico
                 switch (b)
                 {
                     case Paragraph p:
-                        blocos.Add(new BlocoRico(TipoDeBloco.Paragrafo, 0, Trechos(p.Inlines)));
+                        blocos.AddRange(Trechos(p.Inlines).Select(linha => new BlocoRico(TipoDeBloco.Paragrafo, 0, linha)));
                         break;
                     case List l:
                         LerLista(l);
@@ -106,9 +109,11 @@ internal static class EditorRico
         return TextoRico.Html(blocos.Where(b => b.Trechos.Any(t => t.Texto.Trim().Length > 0)));
     }
 
-    private static List<TrechoRico> Trechos(InlineCollection inlines)
+    /// <summary>Os trechos do paragrafo, uma lista por linha: a quebra de linha (Shift+Enter) vira outro paragrafo, nunca um espaco.</summary>
+    private static List<List<TrechoRico>> Trechos(InlineCollection inlines)
     {
-        var trechos = new List<TrechoRico>();
+        var linhas = new List<List<TrechoRico>> { new() };
+        var trechos = linhas[0];
         void Ler(InlineCollection colecao)
         {
             foreach (var inline in colecao)
@@ -119,7 +124,8 @@ internal static class EditorRico
                         trechos.Add(new TrechoRico(r.Text, r.FontWeight.ToOpenTypeWeight() >= 600, r.FontStyle == FontStyles.Italic || r.FontStyle == FontStyles.Oblique, Tamanho(r.FontSize)));
                         break;
                     case LineBreak:
-                        trechos.Add(new TrechoRico(" "));
+                        trechos = [];
+                        linhas.Add(trechos);
                         break;
                     case Span s:
                         Ler(s.Inlines);
@@ -129,6 +135,6 @@ internal static class EditorRico
         }
 
         Ler(inlines);
-        return trechos;
+        return linhas;
     }
 }

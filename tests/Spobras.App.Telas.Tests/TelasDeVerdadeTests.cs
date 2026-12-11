@@ -250,6 +250,25 @@ public class TelasDeVerdadeTests
             relatorio.Etapa = 0;
             Fotografar(janela, saida, "29e-relatorio-simples-texto-formatado");
 
+            // Relatorio Simplificado com periodo (plano de 11/12/2026)
+            relatorio.EscolherModeloCommand.Execute("simplificado");
+            relatorio.PeriodoLigado = true;
+            relatorio.InicioTexto = "07/12/2026";
+            relatorio.DataTexto = "11/12/2026";
+            relatorio.Observacoes = Spobras.Core.Relatorio.Colagem.Montar("Serviços da semana:\n- Limpeza das calhas;\n- Troca de lâmpadas;").Html;
+            Fotografar(janela, saida, "29f-relatorio-simplificado-dados");
+            Assert.StartsWith("Relatório Simplificado", relatorio.NomeArquivo);
+            relatorio.Etapa = 2;
+            relatorio.EscolherNaPrimeiraCommand.Execute(relatorio.OpcoesNaPrimeira.First(o => o.Numero == 2));
+            relatorio.FotosPorPagina = 8;
+            Fotografar(janela, saida, "29g-relatorio-simplificado-conferencia");
+            Assert.True(relatorio.Paginas.Count >= 2);
+            relatorio.InicioTexto = "12/12/2026";
+            Assert.Contains(relatorio.Avisos, a => a.Impede && a.Texto.Contains("início do período", StringComparison.Ordinal));
+            relatorio.InicioTexto = "07/12/2026";
+            relatorio.PeriodoLigado = false;
+            relatorio.EscolherModeloCommand.Execute("simples");
+
             // PDF: as quatro ferramentas
             principal.Navegar(PdfVm.Modulo);
             var pdf = (PdfVm)principal.PaginaAtual!;

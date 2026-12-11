@@ -24,6 +24,7 @@ public partial class RelatorioTela : UserControl
             }
         };
         _gravarTexto.Tick += (_, _) => GravarTexto();
+        EditorTopicos.Ligar(EditorTexto);
     }
 
     // ---- Editor do texto (descricao geral / observacoes) ----
@@ -59,12 +60,8 @@ public partial class RelatorioTela : UserControl
         }
     }
 
-    // Ao sair do editor, grava e mostra o texto como ele vai para o papel (cores e fontes coladas saem).
-    private void TextoSaiu(object sender, KeyboardFocusChangedEventArgs e)
-    {
-        GravarTexto();
-        if (DataContext is RelatorioVm vm) CarregarTexto(vm.Observacoes);
-    }
+    // Ao sair do editor, so grava: recarregar perderia o Desfazer e o lugar do cursor (a colagem ja entra limpa).
+    private void TextoSaiu(object sender, KeyboardFocusChangedEventArgs e) => GravarTexto();
 
     private void FormatarTexto(object sender, RoutedEventArgs e)
     {
@@ -74,8 +71,11 @@ public partial class RelatorioTela : UserControl
         {
             case "negrito": EditingCommands.ToggleBold.Execute(null, EditorTexto); break;
             case "italico": EditingCommands.ToggleItalic.Execute(null, EditorTexto); break;
-            case "topicos": EditingCommands.ToggleBullets.Execute(null, EditorTexto); break;
-            case "numerada": EditingCommands.ToggleNumbering.Execute(null, EditorTexto); break;
+            case "topicos": EditorTopicos.AlternarLista(EditorTexto, Spobras.Core.Relatorio.TipoDeBloco.Topico); break;
+            case "numerada": EditorTopicos.AlternarLista(EditorTexto, Spobras.Core.Relatorio.TipoDeBloco.Numerado); break;
+            case "itens":
+                EditorTopicos.Inserir(EditorTexto, vm.ItensComoTopicos());
+                break;
             case "maior" or "menor":
                 if (!selecao.IsEmpty)
                 {

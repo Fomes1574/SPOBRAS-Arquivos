@@ -72,7 +72,7 @@ public sealed partial class ItemVm(string id) : ObservableObject
 }
 
 /// <summary>
-/// Modelo "Ficha da obra + fotos", foto de abertura, itens da vistoria, ordenacoes e campos apagados de proposito.
+/// Modelo "Ficha de Obra", foto de abertura, itens da vistoria, ordenacoes e campos apagados de proposito.
 /// Tudo fica no mesmo rascunho: trocar de modelo so muda o que aparece na tela e no papel.
 /// </summary>
 public sealed partial class RelatorioVm
@@ -86,6 +86,15 @@ public sealed partial class RelatorioVm
 
     public bool ComFicha => Tipo == TipoRelatorio.Ficha;
     public bool ModeloSimples => !ComFicha;
+    public bool Simplificado => Tipo == TipoRelatorio.Simplificado;
+    public bool Fotografico => Tipo == TipoRelatorio.Fotografico;
+
+    /// <summary>"Legenda e descricao do servico" nao existe no Simplificado.</summary>
+    public bool MostrarModo => !Simplificado;
+
+    /// <summary>Limite da descricao do modelo (450 no Fotografico, 700 no Simplificado; a ficha nao tem).</summary>
+    public int? LimiteDoTexto => OpcoesRelatorio.MaximoDoTexto(Tipo);
+    public int CaracteresDoTexto => TextoRico.Caracteres(Observacoes);
     public string TituloDaEtapaDados => ComFicha ? "Ficha" : "Dados";
     public string SubtituloDaEtapaDados => ComFicha ? "dados, foto de abertura e observações" : "cabeçalho";
     public string TituloDoTexto => ComFicha ? "Observações da vistoria" : "Descrição geral";
@@ -101,16 +110,18 @@ public sealed partial class RelatorioVm
         set => Observacoes = TextoRico.DeTextoSimples(value);
     }
 
-    public string ContadorDoTexto => ComFicha
+    public string ContadorDoTexto => LimiteDoTexto is not { } limite
         ? "Sem limite de tamanho: se passar da primeira página, continua na seguinte."
-        : $"{Descricao.Length} de {OpcoesRelatorio.MaximoDaDescricaoGeral} caracteres. No relatório simples sai sem formatação, na linha DESCRIÇÃO.";
+        : Simplificado
+            ? $"{CaracteresDoTexto} de {limite} caracteres. Sai só na primeira página, com os tópicos e o negrito."
+            : $"{CaracteresDoTexto} de {limite} caracteres. Sai em todas as páginas, com os tópicos e o negrito.";
 
-    public bool TextoPassouDoLimite => !ComFicha && Descricao.Length > OpcoesRelatorio.MaximoDaDescricaoGeral;
+    public bool TextoPassouDoLimite => LimiteDoTexto is { } limite && CaracteresDoTexto > limite;
 
     [RelayCommand]
     private void EscolherModelo(string modelo)
     {
-        var novo = modelo == "ficha" ? TipoRelatorio.Ficha : TipoRelatorio.Fotografico;
+        var novo = modelo switch { "ficha" => TipoRelatorio.Ficha, "simplificado" => TipoRelatorio.Simplificado, _ => TipoRelatorio.Fotografico };
         if (novo == Tipo)
         {
             return;
@@ -295,6 +306,11 @@ public sealed partial class RelatorioVm
     private bool _faixaDeItem;
 
     public bool TemItens => Itens.Count > 0;
+
+    /// <summary>Os itens da vistoria como topicos ("Nome · Local"), para o botao "+ Itens" do editor. Sem titulo automatico.</summary>
+    public IReadOnlyList<BlocoRico> ItensComoTopicos() =>
+        [.. ItensDoRelatorio().Where(i => i.Nome.Trim().Length > 0)
+            .Select(i => new BlocoRico(TipoDeBloco.Topico, 0, [new TrechoRico(i.Local.Trim().Length > 0 ? $"{i.Nome.Trim()} · {i.Local.Trim()}" : i.Nome.Trim())]))];
     public bool EditandoItem => ItemEmEdicao is not null;
     public bool EditandoItemExistente => ItemEmEdicao is not null && !ItemNovo;
     public int FotosSemItem => Fotos.Count(f => f.ItemId.Length == 0);
@@ -699,13 +715,27 @@ public sealed partial class RelatorioVm
     {
         if (!_restaurando)
         {
-            Orientar(ComFicha
-                ? "Modelo “Ficha da obra + fotos”: a descrição geral virou as observações da vistoria e apareceram os campos da ficha e a foto de abertura. Nada foi perdido."
-                : "Modelo “Relatório fotográfico”: as observações viraram a descrição geral, sem formatação. Os campos da ficha e a foto de abertura ficam guardados no rascunho.");
+            Orientar(value switch
+            {
+                TipoRelatorio.Ficha => "Modelo “Ficha de Obra”: a descrição geral virou as observações da vistoria e apareceram os campos da ficha e a foto de abertura. Nada foi perdido.",
+                TipoRelatorio.Simplificado => "Modelo “Relatório Simplificado”: cabeçalho e descrição só na primeira página; nas outras, fotos maiores. Os campos da ficha ficam guardados no rascunho.",
+                _ => "Modelo “Relatório Fotográfico”: cabeçalho e descrição (até 450 caracteres) em todas as páginas. Os campos da ficha ficam guardados no rascunho.",
+            });
         }
 
         OnPropertyChanged(nameof(ComFicha));
         OnPropertyChanged(nameof(ModeloSimples));
+        OnPropertyChanged(nameof(Simplificado));
+        OnPropertyChanged(nameof(Fotografico));
+        OnPropertyChanged(nameof(MostrarModo));
+        OnPropertyChanged(nameof(ModoDescricao));
+        OnPropertyChanged(nameof(ModoSoLegenda));
+        OnPropertyChanged(nameof(DescricoesGuardadas));
+        OnPropertyChanged(nameof(AvisoDescricoesGuardadas));
+        OnPropertyChanged(nameof(LimiteDoTexto));
+        OnPropertyChanged(nameof(OpcoesDeCapacidade));
+        OnPropertyChanged(nameof(OpcoesNaPrimeira));
+        OnPropertyChanged(nameof(TextoDoModoNaConferencia));
         OnPropertyChanged(nameof(TituloDaEtapaDados));
         OnPropertyChanged(nameof(SubtituloDaEtapaDados));
         OnPropertyChanged(nameof(TituloDoTexto));
@@ -717,6 +747,7 @@ public sealed partial class RelatorioVm
     partial void OnObservacoesChanged(string value)
     {
         OnPropertyChanged(nameof(Descricao));
+        OnPropertyChanged(nameof(CaracteresDoTexto));
         OnPropertyChanged(nameof(ContadorDoTexto));
         OnPropertyChanged(nameof(TextoPassouDoLimite));
     }
