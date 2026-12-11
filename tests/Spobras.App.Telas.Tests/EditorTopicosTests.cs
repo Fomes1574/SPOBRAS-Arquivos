@@ -100,7 +100,7 @@ public class EditorTopicosTests
         {
             var editor = Editor("<ul><li>Um</li><li>Dois</li></ul>");
             var dois = editor.Document.Blocks.OfType<List>().Single().ListItems.Last().Blocks.OfType<Paragraph>().Single();
-            editor.CaretPosition = dois.ContentStart;
+            editor.CaretPosition = dois.ContentStart.GetPositionAtOffset(0, LogicalDirection.Forward)!; // o cursor no comeco do "Dois", nao no fim do "Um"
             Assert.True(EditorTopicos.Tecla(editor, Key.Back, ModifierKeys.None));
             Assert.Equal("<ul><li>Um</li></ul><p>Dois</p>", EditorRico.Html(editor.Document));
 
