@@ -207,7 +207,9 @@ public static class EditorTopicos
         }
         else if (cursorEm is not null)
         {
-            editor.CaretPosition = cursorEm.ContentStart.GetPositionAtOffset(Math.Max(0, cursor)) ?? cursorEm.ContentEnd;
+            editor.CaretPosition = cursor > 0 && cursor >= TextoDe(cursorEm).Length
+                ? cursorEm.ContentEnd // o fim da linha (o offset do WPF conta tambem as marcas dos elementos)
+                : cursorEm.ContentStart.GetPositionAtOffset(Math.Max(0, cursor)) ?? cursorEm.ContentEnd;
         }
     }
 
@@ -258,7 +260,16 @@ public static class EditorTopicos
         return (p, p is null ? 0 : p.ContentStart.GetOffsetToPosition(editor.CaretPosition));
     }
 
-    private static string TextoDe(Paragraph p) => new TextRange(p.ContentStart, p.ContentEnd).Text;
+    // So o texto digitado: o TextRange de um item de lista traz junto o marcador ("•\t", "1.\t").
+    private static string TextoDe(Paragraph p) => string.Concat(p.Inlines.Select(TextoDe));
+
+    private static string TextoDe(Inline i) => i switch
+    {
+        Run r => r.Text,
+        Span s => string.Concat(s.Inlines.Select(TextoDe)),
+        LineBreak => "\n",
+        _ => "",
+    };
 
     private static Paragraph Paragrafo(IEnumerable<TrechoRico> trechos)
     {
@@ -442,9 +453,12 @@ public static class EditorTopicos
             return false;
         }
 
-        bool vazio = TextoDe(p).Length == 0;
-        bool noComeco = p.ContentStart.GetOffsetToPosition(editor.CaretPosition) == 0
-            || new TextRange(p.ContentStart, editor.CaretPosition).Text.Length == 0;
+        // Num item de lista, o TextRange traz o marcador ("•\t"), entao compara posicoes de insercao, nao o texto.
+        var comeco = p.ContentStart.GetInsertionPosition(LogicalDirection.Forward) ?? p.ContentStart;
+        var cursor = editor.CaretPosition.GetInsertionPosition(LogicalDirection.Forward) ?? editor.CaretPosition;
+        bool noComeco = cursor.CompareTo(comeco) <= 0;
+        var fim = p.ContentEnd.GetInsertionPosition(LogicalDirection.Backward) ?? p.ContentEnd;
+        bool vazio = fim.CompareTo(comeco) <= 0 || TextoDe(p).Length == 0;
 
         // Enter em topico vazio e Backspace no comeco do topico: a linha sai da lista (e continua ali, como paragrafo).
         if ((tecla == Key.Enter && vazio) || (tecla == Key.Back && noComeco))
