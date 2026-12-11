@@ -15,7 +15,12 @@ public sealed record DadosRelatorio
 
     /// <summary>Descricao geral do relatorio, opcional, no fim do cabecalho.</summary>
     public string Descricao { get; init; } = "";
+
+    /// <summary>Data da vistoria; com <see cref="Inicio"/>, e o fim do periodo.</summary>
     public DateOnly? Data { get; init; }
+
+    /// <summary>Inicio do periodo (nulo = data unica). "Periodo: 07/12/2026 a 11/12/2026".</summary>
+    public DateOnly? Inicio { get; init; }
 
     /// <summary>Data da Ordem de Servico (inicio da obra), quando conhecida.</summary>
     public DateOnly? DataOs { get; init; }
@@ -39,14 +44,20 @@ public sealed record DadosRelatorio
     public IReadOnlyList<ItemRelatorio> Itens { get; init; } = [];
 }
 
-/// <summary>Modelo do relatorio: o de sempre ou com a ficha da obra na primeira pagina.</summary>
+/// <summary>
+/// Modelo do relatorio: Relatorio Fotografico (o de sempre), Ficha de Obra ou Relatorio Simplificado. Os valores
+/// ficam fixos (gravados nos rascunhos).
+/// </summary>
 public enum TipoRelatorio
 {
-    /// <summary>Cabecalho completo em todas as paginas (o modelo de sempre).</summary>
-    Fotografico,
+    /// <summary>Relatorio Fotografico: cabecalho completo, com a descricao, em todas as paginas.</summary>
+    Fotografico = 0,
 
-    /// <summary>Ficha da obra e da vistoria na primeira pagina; nas paginas de fotos, so uma linha de cabecalho.</summary>
-    Ficha,
+    /// <summary>Ficha de Obra: ficha da obra e da vistoria na primeira pagina; nas de fotos, so uma linha de cabecalho.</summary>
+    Ficha = 1,
+
+    /// <summary>Relatorio Simplificado: cabecalho e descricao so na primeira pagina; depois, so fotos (6 ou 8).</summary>
+    Simplificado = 2,
 }
 
 /// <summary>Um item da vistoria (servico observado). Local, datas e descricao sao opcionais.</summary>
@@ -74,6 +85,9 @@ public sealed record OpcoesRelatorio
 {
     /// <summary>Capacidade desejada por pagina: 1, 2, 4, 6 ou 8 (com descricao do servico, no maximo 4).</summary>
     public int FotosPorPagina { get; init; } = 6;
+
+    /// <summary>So no Simplificado: fotos na primeira pagina, abaixo do cabecalho (0, 2, 4 ou 6).</summary>
+    public int FotosNaPrimeira { get; init; } = 4;
     public ModoLegenda Modo { get; init; } = ModoLegenda.LegendaCurta;
     public TipoRelatorio Tipo { get; init; } = TipoRelatorio.Fotografico;
 
@@ -94,18 +108,42 @@ public sealed record OpcoesRelatorio
 
     public static readonly IReadOnlyList<int> Capacidades = [1, 2, 4, 6, 8];
 
+    /// <summary>No Simplificado: fotos nas paginas sem cabecalho e na primeira pagina.</summary>
+    public static readonly IReadOnlyList<int> CapacidadesSimplificado = [6, 8], CapacidadesNaPrimeira = [6, 4, 2, 0];
+
     /// <summary>Com legenda e descricao do servico, o texto ocupa mais espaco: cabem no maximo 4 fotos por pagina.</summary>
     public const int MaximoComDescricao = 4;
 
     /// <summary>Limites de caracteres: com eles o texto sempre cabe no espaco reservado embaixo da foto.</summary>
-    public const int MaximoDaLegenda = 100, MaximoDaDescricao = 300, MaximoDaDescricaoGeral = 300;
+    public const int MaximoDaLegenda = 100, MaximoDaDescricao = 300, MaximoDaDescricaoGeral = 450;
+
+    /// <summary>Descricao geral do Simplificado (so na primeira pagina, entao cabe mais).</summary>
+    public const int MaximoDaDescricaoSimplificada = 700;
+
+    /// <summary>Limite da descricao geral do modelo; a Ficha de Obra nao tem (continua na pagina seguinte).</summary>
+    public static int? MaximoDoTexto(TipoRelatorio tipo) => tipo switch
+    {
+        TipoRelatorio.Simplificado => MaximoDaDescricaoSimplificada,
+        TipoRelatorio.Ficha => null,
+        _ => MaximoDaDescricaoGeral,
+    };
 
     /// <summary>Capacidades que cabem no modo escolhido.</summary>
     public static IReadOnlyList<int> CapacidadesDoModo(ModoLegenda modo) =>
         modo == ModoLegenda.DescricaoServico ? [.. Capacidades.Where(c => c <= MaximoComDescricao)] : Capacidades;
 
-    /// <summary>A capacidade que vale de fato: com descricao, 6 ou 8 viram 4.</summary>
-    public int Capacidade => Modo == ModoLegenda.DescricaoServico ? Math.Min(FotosPorPagina, MaximoComDescricao) : FotosPorPagina;
+    /// <summary>
+    /// A capacidade que vale de fato: com descricao, 6 ou 8 viram 4. No Simplificado (so legenda), 6 ou 8 nas paginas
+    /// sem cabecalho.
+    /// </summary>
+    public int Capacidade => Tipo == TipoRelatorio.Simplificado ? (FotosPorPagina == 8 ? 8 : 6)
+        : Modo == ModoLegenda.DescricaoServico ? Math.Min(FotosPorPagina, MaximoComDescricao) : FotosPorPagina;
+
+    /// <summary>Fotos na primeira pagina do Simplificado que valem de fato (0, 2, 4 ou 6).</summary>
+    public int NaPrimeira => CapacidadesNaPrimeira.Contains(FotosNaPrimeira) ? FotosNaPrimeira : 4;
+
+    /// <summary>O modo de texto que vale: o Simplificado so tem legenda (e item).</summary>
+    public ModoLegenda ModoEfetivo => Tipo == TipoRelatorio.Simplificado ? ModoLegenda.LegendaCurta : Modo;
 }
 
 /// <summary>Uma foto do relatorio. Largura e altura ja com a orientacao EXIF e a rotacao manual aplicadas.</summary>
@@ -195,6 +233,7 @@ public sealed record PlanoRelatorio(
 {
     public bool PodeGerar => Paginas.Count > 0 && !Avisos.Any(a => a.Gravidade == Gravidade.ImpedeGerar);
     public bool ComFicha => Opcoes.Tipo == TipoRelatorio.Ficha;
+    public bool Simplificado => Opcoes.Tipo == TipoRelatorio.Simplificado;
     public int TotalDeFotos => Paginas.Sum(p => p.Fotos.Count);
 
     /// <summary>Altura do quadro das fotos (igual em todo o relatorio).</summary>

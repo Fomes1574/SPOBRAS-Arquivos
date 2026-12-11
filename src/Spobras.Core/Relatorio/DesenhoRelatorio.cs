@@ -64,9 +64,9 @@ public static class DesenhoRelatorio
                 Faixa(e, f);
             }
         }
-        else
+        else if (!(plano.Simplificado && pagina.Numero > 1))
         {
-            // ---- Faixa de cima (em todas as paginas): logo | titulo e data | SAO PAULO OBRAS - SPOBRAS ----
+            // ---- Faixa de cima (em todas as paginas; no Simplificado, so na primeira): logo | titulo e data | SAO PAULO OBRAS - SPOBRAS ----
             double alto = GradeRelatorio.AlturaDoTopo, logo = GradeRelatorio.LarguraDoLogo, orgao = GradeRelatorio.LarguraDoOrgao;
             e.Add(new RetanguloDesenho(new Area(x0, y0, largura, alto), null, Borda, 1.2));
             e.Add(new LinhaDesenho(x0 + logo, y0, x0 + logo, y0 + alto, Borda, 1));
@@ -80,7 +80,7 @@ public static class DesenhoRelatorio
             bool comData = cab.DataPorExtenso.Length > 0;
             double altoTitulo = GradeRelatorio.LetraDoTitulo * 1.2, altoData = GradeRelatorio.LetraDaData * 1.3;
             double yTitulo = y0 + (alto - altoTitulo - (comData ? altoData + 1 * GradeRelatorio.Mm : 0)) / 2;
-            Texto(new Area(x0 + logo, yTitulo, meio, altoTitulo), "RELATÓRIO FOTOGRÁFICO", GradeRelatorio.LetraDoTitulo, true);
+            Texto(new Area(x0 + logo, yTitulo, meio, altoTitulo), CabecalhoRelatorio.Titulo(plano.Opcoes.Tipo), GradeRelatorio.LetraDoTitulo, true);
             if (comData)
             {
                 Texto(new Area(x0 + logo, yTitulo + altoTitulo + 1 * GradeRelatorio.Mm, meio, altoData), cab.DataPorExtenso, GradeRelatorio.LetraDaData, false, cor: Cinza);
@@ -106,7 +106,15 @@ public static class DesenhoRelatorio
                     e.Add(new LinhaDesenho(x0, y, x0 + largura, y, BordaClara, 0.6));
                 }
 
-                Par(e, x0, y, campo.Dupla ? largura / 2 : largura, campo.Altura, campo.LinhasDoRotulo, campo.LinhasDoValor);
+                if (campo.Rico)
+                {
+                    ParRico(e, x0, y, largura, campo);
+                }
+                else
+                {
+                    Par(e, x0, y, campo.Dupla ? largura / 2 : largura, campo.Altura, campo.LinhasDoRotulo, campo.LinhasDoValor);
+                }
+
                 if (campo.Dupla)
                 {
                     e.Add(new LinhaDesenho(x0 + largura / 2, y, x0 + largura / 2, y + campo.Altura, BordaClara, 0.6));
@@ -360,6 +368,36 @@ public static class DesenhoRelatorio
         double aRotulo = GradeRelatorio.LetraDoRotulo * GradeRelatorio.AlturaDaLinhaDoCampo, aValor = GradeRelatorio.LetraDoValor * GradeRelatorio.AlturaDaLinhaDoCampo;
         e.Add(new TextoDesenho(new Area(x + 2 * GradeRelatorio.Mm, y, lRotulo - 4 * GradeRelatorio.Mm, altura), rotulo, GradeRelatorio.LetraDoRotulo, true, Alinhamento.Esquerda, Preto, aRotulo, CentroNaAltura: true));
         e.Add(new TextoDesenho(new Area(x + lRotulo + GradeRelatorio.RecuoDoCampo, y, largura - lRotulo - 2 * GradeRelatorio.RecuoDoCampo, altura), valor, GradeRelatorio.LetraDoValor, false, Alinhamento.Esquerda, Preto, aValor, CentroNaAltura: true));
+    }
+
+    /// <summary>A descricao geral no cabecalho: rotulo como os outros e o texto formatado (topicos, negrito, italico).</summary>
+    private static void ParRico(List<ElementoDesenho> e, double x, double y, double largura, CampoCabecalho campo)
+    {
+        double lRotulo = GradeRelatorio.LarguraDoRotulo, mm = GradeRelatorio.Mm;
+        e.Add(new LinhaDesenho(x + lRotulo, y, x + lRotulo, y + campo.Altura, BordaClara, 0.6));
+        double aRotulo = GradeRelatorio.LetraDoRotulo * GradeRelatorio.AlturaDaLinhaDoCampo;
+        e.Add(new TextoDesenho(new Area(x + 2 * mm, y, lRotulo - 4 * mm, campo.Altura), campo.LinhasDoRotulo, GradeRelatorio.LetraDoRotulo, true, Alinhamento.Esquerda, Preto, aRotulo, CentroNaAltura: true));
+        double xValor = x + lRotulo + GradeRelatorio.RecuoDoCampo;
+        double alturaDoTexto = campo.Ricas!.Count == 0 ? 0 : campo.Ricas[^1].Topo + campo.Ricas[^1].Linha.Altura;
+        double topo = y + Math.Max(GradeRelatorio.RespiroDoCampo, (campo.Altura - alturaDoTexto) / 2);
+        foreach (var l in campo.Ricas)
+        {
+            double maior = l.Linha.Pedacos.Max(p => p.Tamanho);
+            double baseDaLinha = topo + l.Topo + (l.Linha.Altura - maior * TextoRico.EntreLinhas) + 0.95 * maior;
+            if (l.Marcador.Length > 0)
+            {
+                double tm = GradeRelatorio.LetraDoValor;
+                double lm = TextoMedido.Largura(l.Marcador, tm, false) + 1;
+                e.Add(new TextoDesenho(new Area(xValor + 0.6 * mm, baseDaLinha - 0.95 * tm, lm, tm * 1.3), [l.Marcador], tm, false, Alinhamento.Esquerda, Preto, tm * 1.3));
+            }
+
+            foreach (var p in l.Linha.Pedacos)
+            {
+                double w = TextoMedido.Largura(p.Texto, p.Tamanho, p.Negrito) + 1;
+                e.Add(new TextoDesenho(new Area(xValor + l.Recuo + p.X, baseDaLinha - 0.95 * p.Tamanho, w, p.Tamanho * 1.3), [p.Texto], p.Tamanho, p.Negrito,
+                    Alinhamento.Esquerda, Preto, p.Tamanho * 1.3, Italico: p.Italico));
+            }
+        }
     }
 
     /// <summary>Corta o texto com reticencias para caber numa linha.</summary>

@@ -134,7 +134,15 @@ public static class FichaRelatorio
         Par("PORTARIA", d.Portaria);
         Par("PROCESSO SEI", d.ProcessoSei);
         Par("DATA DA OS", CabecalhoRelatorio.Data(d.DataOs));
-        Par("DATA DA VISTORIA", CabecalhoRelatorio.Data(d.Data));
+        if (d.Inicio is not null)
+        {
+            Par("PERÍODO DA VISTORIA", CabecalhoRelatorio.TextoDaData(d));
+        }
+        else
+        {
+            Par("DATA DA VISTORIA", CabecalhoRelatorio.Data(d.Data));
+        }
+
         Par("FISCAL", d.Responsavel);
         Par("MODALIDADE", d.Modalidade);
         Par("TÉRMINO PREVISTO", d.TerminoPrevisto);
@@ -330,7 +338,7 @@ public static class CabecalhoCurto
     /// <summary>Onde o conteudo comeca abaixo do cabecalho curto.</summary>
     public static double TopoDoConteudo => GradeRelatorio.MargemDeCima + Altura + 4 * GradeRelatorio.Mm;
 
-    /// <summary>"EMEF Alfa · Contrato 001/EX/2024 · 21/11/2026" (so o que estiver preenchido).</summary>
+    /// <summary>"EMEF Alfa · Contrato 001/EX/2024 · 21/11/2026" (ou o periodo; so o que estiver preenchido).</summary>
     public static string Resto(DadosRelatorio d)
     {
         var partes = new List<string>();
@@ -344,9 +352,9 @@ public static class CabecalhoCurto
             partes.Add("Contrato " + c);
         }
 
-        if (d.Data is { } data)
+        if (CabecalhoRelatorio.TextoDaData(d) is { Length: > 0 } data)
         {
-            partes.Add(CabecalhoRelatorio.Data(data));
+            partes.Add(data);
         }
 
         return string.Join(" · ", partes);

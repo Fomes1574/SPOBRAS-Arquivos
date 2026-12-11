@@ -269,14 +269,14 @@ public class RelatorioFichaTests
     }
 
     [Fact]
-    public void Modelo_simples_continua_com_cabecalho_completo_e_ficha_nao_tem_limite_de_300()
+    public void Modelo_simples_continua_com_cabecalho_completo_e_ficha_nao_tem_limite_de_450()
     {
         string grande = "<p>" + new string('a', 20) + string.Concat(Enumerable.Repeat(" palavra", 80)) + "</p>";
         var ficha = PaginadorRelatorio.Paginar([Foto(1)], new OpcoesRelatorio { Tipo = TipoRelatorio.Ficha }, Dados with { Observacoes = grande, Descricao = TextoRico.Plano(grande) });
         Assert.True(ficha.PodeGerar);
-        var simples = PaginadorRelatorio.Paginar([Foto(1)], new OpcoesRelatorio(), Dados with { Descricao = TextoRico.Plano(grande) });
-        Assert.False(simples.PodeGerar); // no simples, o limite de 300 continua
-        var ok = PaginadorRelatorio.Paginar([Foto(1)], new OpcoesRelatorio(), Dados with { Descricao = "Visita" });
+        var simples = PaginadorRelatorio.Paginar([Foto(1)], new OpcoesRelatorio(), Dados with { Observacoes = grande, Descricao = TextoRico.Plano(grande) });
+        Assert.False(simples.PodeGerar); // no Fotografico, o limite de 450 continua
+        var ok = PaginadorRelatorio.Paginar([Foto(1)], new OpcoesRelatorio(), Dados with { Observacoes = "", Descricao = "Visita" });
         Assert.False(ok.Paginas[0].DaFicha);
         Assert.Contains("UNIDADE EDUCACIONAL", TodoTexto(ok));
     }

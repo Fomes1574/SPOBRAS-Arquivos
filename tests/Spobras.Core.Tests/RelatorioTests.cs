@@ -193,8 +193,8 @@ public class RelatorioTests
         var comDescricao = PaginadorRelatorio.Paginar([Horizontal(1, "ok", desc)], new OpcoesRelatorio { Modo = ModoLegenda.DescricaoServico });
         Assert.Contains(comDescricao.Avisos, a => a.Mensagem.Contains("descrição do serviço tem 301 caracteres"));
 
-        var geral = PaginadorRelatorio.Paginar([Horizontal(1)], new OpcoesRelatorio(), new DadosRelatorio { Descricao = new string('g', 301) });
-        Assert.Contains(geral.Avisos, a => a.Mensagem.Contains("descrição do relatório tem 301"));
+        var geral = PaginadorRelatorio.Paginar([Horizontal(1)], new OpcoesRelatorio(), new DadosRelatorio { Descricao = new string('g', 451) });
+        Assert.Contains(geral.Avisos, a => a.Mensagem.Contains("descrição do relatório tem 451 caracteres; o limite é 450"));
 
         // exatamente no limite, gera
         Assert.True(PaginadorRelatorio.Paginar([Horizontal(1, new string('a', 100), new string('d', 300))], new OpcoesRelatorio { Modo = ModoLegenda.DescricaoServico }).PodeGerar);

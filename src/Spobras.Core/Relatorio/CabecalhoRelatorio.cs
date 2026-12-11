@@ -15,10 +15,20 @@ public sealed record CampoCabecalho(
     string? Rotulo2 = null,
     string? Valor2 = null,
     IReadOnlyList<string>? LinhasDoRotulo2 = null,
-    IReadOnlyList<string>? LinhasDoValor2 = null)
+    IReadOnlyList<string>? LinhasDoValor2 = null,
+    IReadOnlyList<LinhaDoCampo>? Ricas = null)
 {
     public bool Dupla => Rotulo2 is not null;
+
+    /// <summary>Valor com formatacao (a descricao geral): linhas com topicos, negrito e italico.</summary>
+    public bool Rico => Ricas is { Count: > 0 };
 }
+
+/// <summary>
+/// Uma linha da descricao formatada no cabecalho: o texto ja quebrado, o recuo (topicos), o marcador (so na
+/// primeira linha do item) e a distancia do topo do valor ate a linha (pontos).
+/// </summary>
+public sealed record LinhaDoCampo(LinhaRica Linha, double Recuo, string Marcador, double Topo, int Bloco);
 
 /// <summary>Cabecalho de todas as paginas: a faixa de cima e as linhas de campos (so os preenchidos).</summary>
 public sealed record CabecalhoMontado(
@@ -47,6 +57,37 @@ public static class CabecalhoRelatorio
 
     /// <summary>"17 de novembro de 2026".</summary>
     public static string PorExtenso(DateOnly? data) => data?.ToString("d 'de' MMMM 'de' yyyy", PtBr) ?? "";
+
+    /// <summary>Com periodo, "07/12/2026 a 11/12/2026"; com data unica, "11/12/2026"; sem data, vazio.</summary>
+    public static string TextoDaData(DadosRelatorio d) => (d.Inicio, d.Data) switch
+    {
+        ({ } a, { } b) => $"{Data(a)} a {Data(b)}",
+        ({ } a, null) => Data(a),
+        (null, { } b) => Data(b),
+        _ => "",
+    };
+
+    /// <summary>Abaixo do titulo: "Período: 07/12/2026 a 11/12/2026" ou a data por extenso.</summary>
+    public static string LinhaDaData(DadosRelatorio d) => d.Inicio is not null ? $"Período: {TextoDaData(d)}" : PorExtenso(d.Data);
+
+    /// <summary>Titulo da faixa de cima do modelo.</summary>
+    public static string Titulo(TipoRelatorio tipo) => tipo == TipoRelatorio.Simplificado ? "RELATÓRIO SIMPLIFICADO" : "RELATÓRIO FOTOGRÁFICO";
+
+    /// <summary>Recuo dos topicos e espaco entre os blocos da descricao formatada.</summary>
+    public const double RecuoDaLista = 4 * GradeRelatorio.Mm, EntreBlocos = 0.8 * GradeRelatorio.Mm;
+
+    /// <summary>
+    /// Blocos da descricao geral: o texto formatado (<see cref="DadosRelatorio.Observacoes"/>) ou, sem ele, a
+    /// descricao simples, uma linha por paragrafo.
+    /// </summary>
+    public static IReadOnlyList<BlocoRico> BlocosDaDescricao(DadosRelatorio d)
+    {
+        var blocos = TextoRico.Ler(d.Observacoes);
+        return blocos.Count > 0 ? blocos : TextoRico.Ler(TextoRico.DeTextoSimples(d.Descricao));
+    }
+
+    /// <summary>Caracteres da descricao geral (o que conta para o limite do modelo).</summary>
+    public static int CaracteresDaDescricao(DadosRelatorio d) => BlocosDaDescricao(d).Sum(b => b.Texto.Length);
 
     private static double LarguraDoTextoDoRotulo => GradeRelatorio.LarguraDoRotulo - 2 * 2 * GradeRelatorio.Mm;
 
@@ -120,12 +161,59 @@ public static class CabecalhoRelatorio
             campos.Add(Larga("OBJETO", objeto));
         }
 
-        if (Limpo(d.Descricao) is { Length: > 0 } descricao)
+        if (Descricao(BlocosDaDescricao(d)) is { } descricao)
         {
-            campos.Add(Larga("DESCRIÇÃO", descricao));
+            campos.Add(descricao);
         }
 
         return campos;
+    }
+
+    /// <summary>A descricao em linhas formatadas, na largura do valor (letra-base de 9 pt, como os outros valores).</summary>
+    private static CampoCabecalho? Descricao(IReadOnlyList<BlocoRico> blocos)
+    {
+        if (blocos.Count == 0)
+        {
+            return null;
+        }
+
+        double largura = LarguraDoTextoDoValor(false);
+        var linhas = new List<LinhaDoCampo>();
+        double y = 0;
+        for (int b = 0; b < blocos.Count; b++)
+        {
+            var bloco = blocos[b];
+            double recuo = bloco.Tipo == TipoDeBloco.Paragrafo ? 0 : RecuoDaLista;
+            var quebradas = TextoRico.Quebrar(bloco.Trechos, largura - recuo, GradeRelatorio.LetraDoValor);
+            if (quebradas.Count == 0)
+            {
+                continue;
+            }
+
+            if (linhas.Count > 0)
+            {
+                y += EntreBlocos;
+            }
+
+            for (int i = 0; i < quebradas.Count; i++)
+            {
+                linhas.Add(new LinhaDoCampo(quebradas[i], recuo, i == 0 ? bloco.Marcador : "", y, b));
+                y += quebradas[i].Altura;
+            }
+        }
+
+        if (linhas.Count == 0)
+        {
+            return null;
+        }
+
+        var rotulo = LinhasDoRotulo("DESCRIÇÃO");
+        string Plana(LinhaDoCampo l) => (l.Marcador.Length > 0 ? l.Marcador + " " : "") + string.Join(" ", l.Linha.Pedacos.Select(p => p.Texto));
+        var planas = linhas.Select(Plana).ToList();
+        string valor = string.Join("\n", blocos.Select(x => (x.Marcador.Length > 0 ? x.Marcador + " " : "") + TextoMedido.Limpar(x.Texto)));
+        double altura = Math.Max(GradeRelatorio.AlturaMinimaDoCampo,
+            Math.Max(y, rotulo.Count * GradeRelatorio.LetraDoRotulo * GradeRelatorio.AlturaDaLinhaDoCampo) + 2 * GradeRelatorio.RespiroDoCampo);
+        return new CampoCabecalho("DESCRIÇÃO", valor, rotulo, planas, altura, Ricas: linhas);
     }
 
     /// <summary>
@@ -134,7 +222,7 @@ public static class CabecalhoRelatorio
     /// </summary>
     public static string Rodape(DadosRelatorio d)
     {
-        string fim = d.Data is { } data ? Data(data) : "";
+        string fim = TextoDaData(d);
         string escola = d.Unidade.Trim();
         double largura = GradeRelatorio.Largura * 0.78;
         string Juntar(string e) => string.Join(" · ", new[] { e, fim }.Where(p => p.Length > 0));
@@ -152,16 +240,19 @@ public static class CabecalhoRelatorio
     {
         // O rodape tambem sai com a fonte do relatorio: so o que ela desenha.
         var limpo = d with { Unidade = TextoMedido.Limpar(d.Unidade) };
-        return new(Campos(d), PorExtenso(d.Data), Rodape(limpo));
+        return new(Campos(d), LinhaDaData(d), Rodape(limpo));
     }
 
     /// <summary>Parte da escola no nome sugerido: com o resto, o nome fica com no maximo 120 caracteres.</summary>
     public const int MaximoDaUnidadeNoNome = 80;
 
-    /// <summary>"Relatório Fotográfico - Escola - 2026-11-10", omitindo o que estiver vazio.</summary>
-    public static string NomeSugerido(DadosRelatorio d)
+    /// <summary>
+    /// "Relatório Fotográfico - Escola - 2026-11-10" ("Relatório Simplificado - ..." no Simplificado), omitindo o que
+    /// estiver vazio. Com periodo, vale a data final (a ordem por nome continua a das datas).
+    /// </summary>
+    public static string NomeSugerido(DadosRelatorio d, TipoRelatorio tipo = TipoRelatorio.Fotografico)
     {
-        var partes = new List<string> { "Relatório Fotográfico" };
+        var partes = new List<string> { tipo == TipoRelatorio.Simplificado ? "Relatório Simplificado" : "Relatório Fotográfico" };
         if (!string.IsNullOrWhiteSpace(d.Unidade))
         {
             // Nome de escola muito longo nao pode estourar o limite de caminho do Windows/Android.
@@ -169,7 +260,7 @@ public static class CabecalhoRelatorio
             partes.Add(unidade.Length <= MaximoDaUnidadeNoNome ? unidade : unidade[..MaximoDaUnidadeNoNome].TrimEnd(' ', '.', '-'));
         }
 
-        if (d.Data is { } data)
+        if ((d.Data ?? d.Inicio) is { } data)
         {
             partes.Add(data.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         }

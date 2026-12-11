@@ -40,6 +40,9 @@ public static partial class TextoRico
 
     public static double Letra(int tamanho) => tamanho < 0 ? LetraMenor : tamanho > 0 ? LetraMaior : LetraNormal;
 
+    /// <summary>Tamanho do trecho numa letra-base diferente (o cabecalho usa 9 pt): menor e maior na mesma proporcao.</summary>
+    public static double Letra(int tamanho, double normal) => Letra(tamanho) * normal / LetraNormal;
+
     [GeneratedRegex(@"<(/?)([a-zA-Z0-9]+)([^>]*)>|([^<]+)", RegexOptions.CultureInvariant)]
     private static partial Regex Pedacos();
 
@@ -335,7 +338,10 @@ public static partial class TextoRico
     /// <summary>Le e grava de novo: so as marcacoes aceitas, sem blocos vazios.</summary>
     public static string Normalizar(string? html) => Html(Ler(html));
 
-    /// <summary>Texto sem formatacao, numa linha so (o que vai na DESCRICAO do modelo simples).</summary>
+    /// <summary>Caracteres do texto (sem marcadores nem quebras): e o que conta para o limite da descricao geral.</summary>
+    public static int Caracteres(string? html) => Ler(html).Sum(b => b.Texto.Length);
+
+    /// <summary>Texto sem formatacao, numa linha so (nome de arquivo, buscas; o papel usa os blocos).</summary>
     public static string Plano(string? html) =>
         string.Join(" ", Ler(html).Select(b => b.Tipo == TipoDeBloco.Paragrafo ? b.Texto : b.Marcador + " " + b.Texto)).Trim();
 
@@ -348,7 +354,7 @@ public static partial class TextoRico
     /// Quebra o bloco em linhas que cabem em <paramref name="largura"/> pontos, por palavra, sem perder a formatacao
     /// de cada trecho. Simbolos que a fonte do relatorio nao tem saem (como nas legendas).
     /// </summary>
-    public static IReadOnlyList<LinhaRica> Quebrar(IReadOnlyList<TrechoRico> trechos, double largura)
+    public static IReadOnlyList<LinhaRica> Quebrar(IReadOnlyList<TrechoRico> trechos, double largura, double normal = LetraNormal)
     {
         // Palavras com o estilo; o espaco antes da palavra conta com o estilo dela.
         var palavras = new List<(string Texto, TrechoRico Estilo, bool EspacoAntes)>();
@@ -393,7 +399,7 @@ public static partial class TextoRico
         {
             if (atual.Count > 0)
             {
-                linhas.Add(new LinhaRica([.. atual], (maior > 0 ? maior : LetraNormal) * EntreLinhas));
+                linhas.Add(new LinhaRica([.. atual], (maior > 0 ? maior : normal) * EntreLinhas));
             }
 
             atual.Clear();
@@ -403,7 +409,7 @@ public static partial class TextoRico
 
         foreach (var (texto, estilo, espacoAntes) in palavras)
         {
-            double tam = Letra(estilo.Tamanho);
+            double tam = Letra(estilo.Tamanho, normal);
             double lEspaco = espacoAntes && atual.Count > 0 ? TextoMedido.Largura(" ", tam, estilo.Negrito) : 0;
             double l = TextoMedido.Largura(texto, tam, estilo.Negrito);
             string resto = texto;

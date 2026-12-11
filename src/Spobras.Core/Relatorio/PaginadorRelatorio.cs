@@ -46,7 +46,7 @@ public static class PaginadorRelatorio
             return Vazio();
         }
 
-        bool comDescricao = opcoes.Modo == ModoLegenda.DescricaoServico;
+        bool comDescricao = opcoes.ModoEfetivo == ModoLegenda.DescricaoServico;
         for (int i = 0; i < fotos.Count; i++)
         {
             int legenda = fotos[i].Legenda.Trim().Length, descricao = fotos[i].Descricao.Trim().Length;
@@ -61,9 +61,18 @@ public static class PaginadorRelatorio
             }
         }
 
-        if (opcoes.Tipo == TipoRelatorio.Fotografico && dados.Descricao.Trim().Length > OpcoesRelatorio.MaximoDaDescricaoGeral)
+        if (OpcoesRelatorio.MaximoDoTexto(opcoes.Tipo) is { } maximo && CabecalhoRelatorio.CaracteresDaDescricao(dados) is var caracteres && caracteres > maximo)
         {
-            avisos.Add(Aviso.Impede($"A descrição do relatório tem {dados.Descricao.Trim().Length} caracteres; o limite é {OpcoesRelatorio.MaximoDaDescricaoGeral}. Encurte para gerar."));
+            avisos.Add(Aviso.Impede($"A descrição do relatório tem {caracteres} caracteres; o limite é {maximo}. Encurte para gerar."));
+        }
+
+        if (dados.Inicio is { } inicio && dados.Data is { } fimDoPeriodo && inicio > fimDoPeriodo)
+        {
+            avisos.Add(Aviso.Impede("O início do período é depois do fim. Confira as datas De e Até."));
+        }
+        else if (dados.Inicio is not null && dados.Data is null)
+        {
+            avisos.Add(Aviso.Impede("Falta a data final do período (Até)."));
         }
 
         if (avisos.Count > 0)
@@ -71,6 +80,7 @@ public static class PaginadorRelatorio
             return Vazio();
         }
 
+        bool simplificado = opcoes.Tipo == TipoRelatorio.Simplificado;
         int capacidade = opcoes.Capacidade;
         int colunas = capacidade <= 2 ? 1 : 2;
         int faixasPorPagina = capacidade / colunas;
@@ -128,29 +138,57 @@ public static class PaginadorRelatorio
         bool algumaLegenda = textos.Any(t => t.Legenda.Count > 0);
         var alturaDoTexto = linhasDeFotos.Select(l => AlturaDoTexto(l.Fotos.Select(i => textos[i]).ToList(), algumaLegenda)).ToList();
         double maiorTexto = alturaDoTexto.Max();
-        double corpo1 = GradeRelatorio.FimDoConteudo - topoDasFotos;
+        double Quadro(double topo, int faixas) =>
+            Math.Min((GradeRelatorio.FimDoConteudo - topo - faixas * maiorTexto - (faixas - 1) * GradeRelatorio.EspacoEntreLinhas) / faixas, largura * ProporcaoMaxima);
 
-        // O quadro e o mesmo em todo o relatorio: o que cabe numa pagina com o maior texto.
-        double quadro = (corpo1 - faixasPorPagina * maiorTexto - (faixasPorPagina - 1) * GradeRelatorio.EspacoEntreLinhas) / faixasPorPagina;
-        quadro = Math.Min(quadro, largura * ProporcaoMaxima);
+        // O quadro e o mesmo em todo o relatorio: o que cabe numa pagina com o maior texto. No Simplificado, a
+        // primeira pagina (com o cabecalho) tem o seu e as outras (sem cabecalho, a partir da margem) o delas.
+        double quadro = Quadro(topoDasFotos, faixasPorPagina);
+        var layout = new Layout(topoDasFotos, faixasPorPagina, quadro, topoDasFotos, faixasPorPagina, quadro);
+        if (simplificado)
+        {
+            int naPrimeira = opcoes.NaPrimeira / colunas;
+            double q2 = Quadro(GradeRelatorio.MargemDeCima, faixasPorPagina);
+            double q1 = naPrimeira > 0 ? Quadro(cabecalho.TopoDasFotos, naPrimeira) : q2;
+            if (naPrimeira > 0 && q1 < MenorQuadroNaPrimeira)
+            {
+                int cabem = OpcoesRelatorio.CapacidadesNaPrimeira.Where(n => n > 0 && Quadro(cabecalho.TopoDasFotos, n / colunas) >= MenorQuadroNaPrimeira).DefaultIfEmpty(0).Max();
+                avisos.Add(Aviso.Impede(cabem > 0
+                    ? $"Com esta descrição, não cabem {opcoes.NaPrimeira} fotos na primeira página. Escolha {cabem} ou menos."
+                    : $"Com esta descrição, não cabem fotos na primeira página. Escolha “Nenhuma” em fotos na 1ª página ou encurte a descrição."));
+                return Vazio();
+            }
+
+            layout = new Layout(cabecalho.TopoDasFotos, naPrimeira, q1, GradeRelatorio.MargemDeCima, faixasPorPagina, q2);
+            quadro = q2;
+        }
+
         if (quadro < GradeRelatorio.MenorQuadro)
         {
             avisos.Add(Aviso.Impede("O cabeçalho ficou grande demais e não sobra espaço para as fotos. Encurte a descrição ou o objeto do relatório."));
             return Vazio();
         }
 
-        var paginas = Montar(fotos, textos, linhasDeFotos, alturaDoTexto, colunas, faixasPorPagina, quadro, topoDasFotos, algumaLegenda, moverUltimaFaixa: false);
+        List<PaginaRelatorio> Paginas(bool mover) => Montar(fotos, textos, linhasDeFotos, alturaDoTexto, colunas, layout, algumaLegenda, mover);
+
+        // Encolher o quadro da pagina: todas as fotos iguais (no Simplificado, as da primeira ou as das outras).
+        void Encolher(int pagina, double novo) => layout = !simplificado ? layout with { Quadro1 = novo, Quadro2 = novo }
+            : pagina == 0 ? layout with { Quadro1 = novo } : layout with { Quadro2 = novo };
+
+        var paginas = Paginas(false);
         if (opcoes.Assinaturas && !CabemAssinaturas(paginas[^1]))
         {
             // Todas as fotos diminuem so o necessario (o mesmo quadro em todas as paginas). So se precisassem ficar
             // pequenas demais, a ultima linha de fotos desce junto com as assinaturas.
+            int ultimaPagina = paginas.Count - 1;
+            double quadroDaUltima = layout.Do(ultimaPagina).Quadro;
             int faixasNaUltima = paginas[^1].Fotos.Select(f => f.Faixa).Distinct().Count();
             double falta = paginas[^1].BaseDasFotos + GradeRelatorio.BlocoDasAssinaturas - GradeRelatorio.FimDoConteudo;
-            double menor = Math.Floor((quadro - falta / faixasNaUltima - 0.5) * 100) / 100;
-            if (menor >= Math.Max(GradeRelatorio.MenorQuadro, quadro * MenorEncolhimento))
+            double menor = Math.Floor((quadroDaUltima - falta / faixasNaUltima - 0.5) * 100) / 100;
+            if (menor >= Math.Max(GradeRelatorio.MenorQuadro, quadroDaUltima * MenorEncolhimento))
             {
-                quadro = menor;
-                paginas = Montar(fotos, textos, linhasDeFotos, alturaDoTexto, colunas, faixasPorPagina, quadro, topoDasFotos, algumaLegenda, moverUltimaFaixa: false);
+                Encolher(ultimaPagina, menor);
+                paginas = Paginas(false);
                 avisos.Add(Aviso.Info("As fotos ficaram um pouco menores para as assinaturas caberem na página da última foto."));
             }
             else
@@ -158,23 +196,25 @@ public static class PaginadorRelatorio
                 bool mover = faixasNaUltima > 1 || paginas.Count > 1;
                 if (mover)
                 {
-                    paginas = Montar(fotos, textos, linhasDeFotos, alturaDoTexto, colunas, faixasPorPagina, quadro, topoDasFotos, algumaLegenda, moverUltimaFaixa: true);
+                    paginas = Paginas(true);
                 }
 
                 // Cabecalho muito grande: ainda falta espaco. As fotos diminuem o que for preciso, ate o menor quadro.
                 if (!CabemAssinaturas(paginas[^1]))
                 {
+                    int ultima2 = paginas.Count - 1;
+                    double quadro2 = layout.Do(ultima2).Quadro;
                     int faixas = paginas[^1].Fotos.Select(f => f.Faixa).Distinct().Count();
                     double falta2 = paginas[^1].BaseDasFotos + GradeRelatorio.BlocoDasAssinaturas - GradeRelatorio.FimDoConteudo;
-                    double menor2 = Math.Floor((quadro - falta2 / faixas - 0.5) * 100) / 100;
+                    double menor2 = Math.Floor((quadro2 - falta2 / Math.Max(1, faixas) - 0.5) * 100) / 100;
                     if (menor2 < GradeRelatorio.MenorQuadro)
                     {
                         avisos.Add(Aviso.Impede("O cabeçalho ficou grande demais para caber junto das fotos e das assinaturas. Encurte a descrição ou o objeto do relatório."));
                         return Vazio();
                     }
 
-                    quadro = menor2;
-                    paginas = Montar(fotos, textos, linhasDeFotos, alturaDoTexto, colunas, faixasPorPagina, quadro, topoDasFotos, algumaLegenda, moverUltimaFaixa: mover);
+                    Encolher(ultima2, menor2);
+                    paginas = Paginas(mover);
                 }
 
                 avisos.Add(Aviso.Info(mover
@@ -193,6 +233,17 @@ public static class PaginadorRelatorio
             {
                 // Nao deveria acontecer (cada caso acima foi medido); se acontecer, nao gera nada torto.
                 avisos.Add(Aviso.Impede("As assinaturas não couberam na página da última foto. Diminua as fotos por página."));
+            }
+        }
+
+        // No Relatorio Fotografico a descricao se repete em todas as paginas: se ela come muito das fotos, sugere o
+        // Simplificado (que a mostra so na primeira).
+        if (opcoes.Tipo == TipoRelatorio.Fotografico && cabecalho.Campos.FirstOrDefault(c => c.Rico) is { } descricaoGeral)
+        {
+            double sem = Quadro(topoDasFotos - descricaoGeral.Altura, faixasPorPagina);
+            if (layout.Quadro2 < sem * 0.85)
+            {
+                avisos.Add(Aviso.Conferir("A descrição se repete em todas as páginas e deixou as fotos bem menores. No Relatório Simplificado ela sai só na primeira página."));
             }
         }
 
@@ -285,16 +336,29 @@ public static class PaginadorRelatorio
         return RespiroDaFaixa + LetraDaFaixa * 1.25 + (linhas > 0 ? 0.8 * GradeRelatorio.Mm + linhas * LinhaDaDescricao : 0) + RespiroDaFaixa;
     }
 
+    /// <summary>Menor quadro das fotos da primeira pagina do Simplificado (abaixo disso, pede menos fotos nela).</summary>
+    private const double MenorQuadroNaPrimeira = 40 * GradeRelatorio.Mm;
+
+    /// <summary>
+    /// Onde as fotos comecam, quantas linhas cabem e o tamanho do quadro: na primeira pagina (1) e nas outras (2).
+    /// Iguais, menos no Simplificado (a primeira tem o cabecalho; as outras, nao). Zero linhas: pagina sem fotos.
+    /// </summary>
+    private sealed record Layout(double Topo1, int Faixas1, double Quadro1, double Topo2, int Faixas2, double Quadro2)
+    {
+        public (double Topo, int Faixas, double Quadro) Do(int pagina) => pagina == 0 ? (Topo1, Faixas1, Quadro1) : (Topo2, Faixas2, Quadro2);
+    }
+
     private static List<PaginaRelatorio> Montar(
-        IReadOnlyList<FotoRelatorio> fotos, List<Textos> textos, List<Linha> linhas, List<double> alturaDoTexto, int colunas, int faixasPorPagina,
-        double quadro, double topoDasFotos, bool algumaLegenda, bool moverUltimaFaixa)
+        IReadOnlyList<FotoRelatorio> fotos, List<Textos> textos, List<Linha> linhas, List<double> alturaDoTexto, int colunas, Layout layout,
+        bool algumaLegenda, bool moverUltimaFaixa)
     {
         var paginas = new List<PaginaRelatorio>();
         var naPagina = new List<FotoNaPagina>();
         var faixas = new List<FaixaNaPagina>();
         double largura = GradeRelatorio.LarguraDoQuadro(colunas);
         int totalDeFaixas = linhas.Count;
-        double topo = topoDasFotos, y = topo;
+        var (topo, faixasPorPagina, quadro) = layout.Do(0);
+        double y = topo;
         int faixasNaPagina = 0;
 
         void Fechar()
@@ -303,7 +367,14 @@ public static class PaginadorRelatorio
             naPagina.Clear();
             faixas.Clear();
             faixasNaPagina = 0;
-            topo = y = topoDasFotos;
+            (topo, faixasPorPagina, quadro) = layout.Do(paginas.Count);
+            y = topo;
+        }
+
+        // Pagina sem fotos (a primeira do Simplificado, so com o cabecalho e a descricao).
+        while (faixasPorPagina == 0 && paginas.Count < 2)
+        {
+            Fechar();
         }
 
         for (int faixa = 0; faixa < totalDeFaixas; faixa++)
@@ -315,6 +386,7 @@ public static class PaginadorRelatorio
             if (faixasNaPagina > 0 && (faixasNaPagina >= faixasPorPagina || y + alturaDaFaixa + altura > GradeRelatorio.FimDoConteudo + 0.01 || ultimaQueDesce))
             {
                 Fechar();
+                altura = quadro + alturaDoTexto[faixa]; // o quadro da pagina nova (no Simplificado, muda da 1a para a 2a)
             }
 
             // Grupo que continua no alto de outra pagina: faixa curta com "(continuacao)".

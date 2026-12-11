@@ -421,12 +421,12 @@ public static class GeradorRelatorio
             {
                 Curto(primeira, "Relatório fotográfico", CabecalhoCurto.Resto(plano.Dados));
             }
-            else
+            else if (!(plano.Simplificado && pagina.Numero > 1))
             {
-            // ---- Cabecalho (completo em todas as paginas) ----
+                // ---- Cabecalho (completo em todas as paginas; no Simplificado, so na primeira) ----
                 int l = NovaLinha(GradeRelatorio.AlturaDoTopo);
                 Caixa(l, C(0), l, C(2), ETopo);
-                string titulo = Rico(("RELATÓRIO FOTOGRÁFICO", GradeRelatorio.LetraDoTitulo, true, DesenhoRelatorio.Preto))
+                string titulo = Rico((CabecalhoRelatorio.Titulo(plano.Opcoes.Tipo), GradeRelatorio.LetraDoTitulo, true, DesenhoRelatorio.Preto))
                                 + (cab.DataPorExtenso.Length > 0 ? Rico(("\n" + cab.DataPorExtenso, GradeRelatorio.LetraDaData, false, DesenhoRelatorio.Cinza)) : "");
                 Caixa(l, C(3), l, C(8), ETopo, titulo);
                 Caixa(l, C(9), l, m, ETopo, Rico(("SÃO PAULO OBRAS", GradeRelatorio.LetraDoOrgao, false, DesenhoRelatorio.Preto), ("\nSPOBRAS", GradeRelatorio.LetraDoOrgaoForte, true, DesenhoRelatorio.Preto)));
@@ -446,6 +446,25 @@ public static class GeradorRelatorio
                         Caixa(lc, C(2), lc, C(4), EValor, Texto(campo.Valor));
                         Caixa(lc, C(5), lc, C(7), ERotulo, Texto(campo.Rotulo2!));
                         Caixa(lc, C(8), lc, m, EValor, Texto(campo.Valor2!));
+                    }
+                    else if (campo.Rico)
+                    {
+                        // Descricao formatada: um bloco por linha da celula, topicos com o marcador, negrito e italico.
+                        var trechos = new List<(string, double, bool, bool, string)>();
+                        int bloco = -1;
+                        foreach (var lr in campo.Ricas!)
+                        {
+                            bool novoBloco = lr.Bloco != bloco;
+                            string antes = novoBloco ? (trechos.Count > 0 ? "\n" : "") + (lr.Marcador.Length > 0 ? lr.Marcador + "  " : "") : " ";
+                            bloco = lr.Bloco;
+                            for (int k = 0; k < lr.Linha.Pedacos.Count; k++)
+                            {
+                                var pedaco = lr.Linha.Pedacos[k];
+                                trechos.Add(((k == 0 ? antes : " ") + pedaco.Texto, pedaco.Tamanho, pedaco.Negrito, pedaco.Italico, DesenhoRelatorio.Preto));
+                            }
+                        }
+
+                        Caixa(lc, C(2), lc, m, EValor, RicoComItalico(trechos));
                     }
                     else
                     {
