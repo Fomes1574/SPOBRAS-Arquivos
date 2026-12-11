@@ -17,7 +17,7 @@ public sealed class FotosRascunhoTests : IDisposable
                 Directory.Delete(_raiz, recursive: true);
                 return;
             }
-            catch (IOException) when (tentativa < 20)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && tentativa < 20)
             {
                 Thread.Sleep(100);
             }

@@ -27,7 +27,7 @@ public sealed class EstresseTests : IDisposable
                 Directory.Delete(_raiz, recursive: true);
                 return;
             }
-            catch (IOException) when (tentativa < 30)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && tentativa < 30)
             {
                 Thread.Sleep(100);
             }

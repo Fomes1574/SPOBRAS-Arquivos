@@ -26,7 +26,7 @@ public sealed class CelularTests : IDisposable
                 Directory.Delete(_raiz, recursive: true);
                 return;
             }
-            catch (IOException) when (tentativa < 20)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && tentativa < 20)
             {
                 Thread.Sleep(100); // miniatura ainda sendo gravada em segundo plano
             }

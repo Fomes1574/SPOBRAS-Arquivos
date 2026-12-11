@@ -98,7 +98,7 @@ public abstract class ComApp : IDisposable
                 Directory.Delete(Raiz, recursive: true);
                 break;
             }
-            catch (IOException) when (tentativa < 20)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && tentativa < 20)
             {
                 Thread.Sleep(50);
             }

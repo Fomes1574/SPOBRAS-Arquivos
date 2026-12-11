@@ -43,7 +43,7 @@ public static class EditorTopicos
 
     private sealed class Historico
     {
-        public List<(List<(TipoDeBloco Tipo, string Xaml)> Antes, string Depois)> Passos { get; } = [];
+        public List<(List<(TipoDeBloco Tipo, string Xaml)> Antes, string Depois, string Texto)> Passos { get; } = [];
         public int Nivel { get; set; }
     }
 
@@ -53,6 +53,9 @@ public static class EditorTopicos
         [.. Linhas(editor.Document).Select(l => (l.Tipo, System.Windows.Markup.XamlWriter.Save(l.Paragrafo)))];
 
     private static string Chave(List<(TipoDeBloco Tipo, string Xaml)> foto) => string.Join("\n", foto.Select(f => (int)f.Tipo + f.Xaml));
+
+    // So os tipos e o texto das linhas: o XAML pode mudar sem o usuario mexer (o WPF normaliza o documento).
+    private static string Texto(RichTextBox editor) => string.Join("\n", Linhas(editor.Document).Select(l => (int)l.Tipo + TextoDe(l.Paragrafo)));
 
     private static T Passo<T>(RichTextBox editor, Func<T> acao)
     {
@@ -70,7 +73,7 @@ public static class EditorTopicos
             string depois = Chave(Foto(editor));
             if (depois != Chave(antes))
             {
-                h.Passos.Add((antes, depois));
+                h.Passos.Add((antes, depois, Texto(editor)));
                 if (h.Passos.Count > 100)
                 {
                     h.Passos.RemoveAt(0);
@@ -93,6 +96,11 @@ public static class EditorTopicos
         var h = Historicos.GetValue(editor, _ => new Historico());
         string agora = Chave(Foto(editor));
         int i = h.Passos.FindLastIndex(p => p.Depois == agora);
+        if (i < 0 && h.Passos.Count > 0 && h.Passos[^1].Texto == Texto(editor))
+        {
+            i = h.Passos.Count - 1;
+        }
+
         if (i < 0)
         {
             if (!editor.CanUndo)
